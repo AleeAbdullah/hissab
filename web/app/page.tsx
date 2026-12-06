@@ -5,7 +5,7 @@ import { EqualityMark, Rule } from '@/components/brand';
 import { StickyDownload } from '@/components/client-effects';
 import { ProductScreenshot } from '@/components/product-screenshot';
 import { Question } from '@/components/help-page';
-import { StoreButtons } from '@/components/store-buttons';
+import { APP_STORE_URL, StoreButtons } from '@/components/store-buttons';
 
 export const metadata: Metadata = {
   title: 'Shared expenses, clearly recorded',
@@ -35,7 +35,7 @@ export default function HomePage() {
             <p className="eyebrow">Calm ledger. Clear relationships.</p>
             <h1>Share the moments.<br /><em>Keep the tally.</em></h1>
             <p className="lead">Dinner with friends. A home together. A weekend away. Keep track of who paid and who owes, with a clear record everyone can follow.</p>
-            <div className="hero-actions"><a className="button" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a><a className="text-link" href="#download">Coming to iOS & Android <span aria-hidden="true">↗</span></a></div>
+            <div className="hero-actions"><a className="button" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a><a className="text-link" href={APP_STORE_URL} target="_blank" rel="noopener noreferrer">Download on the App Store <span aria-hidden="true">↗</span></a></div>
             <div className="callout hero-boundary">
               <p>A shared record, from the first expense to the last settlement. Your money stays with you.</p>
             </div>
@@ -162,7 +162,7 @@ export default function HomePage() {
       <section id="download" className="band download-band">
         <div className="site-width download-grid">
           <div><p className="eyebrow">App availability</p><h2>Good company.<br />Clear accounts.</h2></div>
-          <div className="download-copy"><p className="lead">Tally Stick is coming to iOS and Android. Public downloads aren’t available yet. In the meantime, get to know how it works.</p><StoreButtons /><p className="caption">For ages 16 and over. <Link href="/help/">Visit the help centre</Link> or <a href="mailto:spam.alee.abd@gmail.com">contact us</a>.</p></div>
+          <div className="download-copy"><p className="lead">Tally Stick is available now on the App Store for iPhone. The Android app is coming to Google Play.</p><StoreButtons /><p className="caption">For ages 16 and over. <Link href="/help/">Visit the help centre</Link> or <a href="mailto:spam.alee.abd@gmail.com">contact us</a>.</p></div>
         </div>
       </section>
       <StickyDownload />

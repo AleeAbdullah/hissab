@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   icons: {
     icon: [{ url: '/brand/favicon.svg', type: 'image/svg+xml' }]
   },
-  // Safari's install banner; it stays hidden until the app is live on the App Store.
+  // Safari's install banner for the App Store listing.
   itunes: { appId: '6831827291' },
   robots: { index: true, follow: true }
 };

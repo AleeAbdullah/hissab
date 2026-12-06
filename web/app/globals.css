@@ -912,6 +912,19 @@ h3 {
   user-select: none;
 }
 
+.store-button-live {
+  border: 1px solid var(--copper);
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  user-select: auto;
+}
+
+.store-button-live:hover {
+  background: var(--copper);
+  color: var(--on-copper);
+}
+
 .store-button > span:last-child {
   display: flex;
   flex-direction: column;

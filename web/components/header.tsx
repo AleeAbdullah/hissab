@@ -145,7 +145,7 @@ export function Header() {
         </nav>
         <div className="header-actions">
           <ThemeToggle />
-          <Link className="button button-compact" href="/#download">Coming soon</Link>
+          <Link className="button button-compact" href="/#download">Get the app</Link>
           <button
             ref={menuButton}
             className="menu-button"
@@ -174,7 +174,7 @@ export function Header() {
           ))}
         </nav>
         <ThemeToggle />
-        <Link className="button" href="/#download" onClick={() => setOpen(false)}>Coming soon</Link>
+        <Link className="button" href="/#download" onClick={() => setOpen(false)}>Get the app</Link>
       </div>
     </header>
   );
