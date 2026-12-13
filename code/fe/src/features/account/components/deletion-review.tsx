@@ -1,9 +1,15 @@
-import { UsersRound } from 'lucide-react-native';
+import { CircleCheck, UsersRound } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import type { DeletionPlan, DisplayCurrency } from '@/api/contracts';
-import { Avatar, IconTile, ListRow, Notice, SectionLabel } from '@/components/ui';
+import {
+  Avatar,
+  IconTile,
+  ListRow,
+  Notice,
+  SectionLabel
+} from '@/components/ui';
 import { Text } from '@/components/ui/text';
 import { isolate } from '@/i18n';
 import { amountToneClass, formatMinorAmount } from '@/lib/money';
@@ -13,11 +19,13 @@ import { cn } from '@/lib/utils';
 export function DeletionReview({
   plan,
   viewerId,
-  displayCurrency
+  displayCurrency,
+  confirming = false
 }: {
   plan: DeletionPlan;
   viewerId: string;
   displayCurrency: DisplayCurrency;
+  confirming?: boolean;
 }) {
   const { t } = useTranslation('account');
   const hasBalances = plan.settlements.length > 0;
@@ -25,25 +33,23 @@ export function DeletionReview({
 
   return (
     <>
-      <View className="gap-1">
-        <Text
-          selectable
-          accessibilityRole="header"
-          className="text-xl font-bold leading-[26px]"
-        >
-          {t('deletionReviewTitle')}
-        </Text>
-        <Text
-          selectable
-          className="text-[15px] leading-[22px] text-muted-foreground"
-        >
-          {hasBalances && hasGroups
-            ? t('deletionReviewBoth')
-            : hasBalances
-              ? t('deletionReviewBalances')
-              : t('deletionReviewGroups')}
-        </Text>
-      </View>
+      {confirming ? null : (
+        <View className="gap-1">
+          <Text
+            selectable
+            accessibilityRole="header"
+            className="text-2xl font-semibold"
+          >
+            {t('deletionReviewTitle')}
+          </Text>
+          <Text
+            selectable
+            className="text-[15px] leading-[22px] text-muted-foreground"
+          >
+            {t('nothingChangesYet')}
+          </Text>
+        </View>
+      )}
       {hasBalances ? (
         <View>
           <SectionLabel>{t('balancesToSettle')}</SectionLabel>
@@ -72,16 +78,19 @@ export function DeletionReview({
                   />
                 }
                 title={
-                  youPay
-                    ? settlement.toDisplayName
-                    : settlement.fromDisplayName
+                  youPay ? settlement.toDisplayName : settlement.fromDisplayName
                 }
                 subtitle={
                   group
-                    ? t(youPay ? 'recordedYouPaidInGroup' : 'recordedTheyPaidInGroup', {
-                        name,
-                        group
-                      })
+                    ? t(
+                        youPay
+                          ? 'recordedYouPaidInGroup'
+                          : 'recordedTheyPaidInGroup',
+                        {
+                          name,
+                          group
+                        }
+                      )
                     : t(youPay ? 'recordedYouPaid' : 'recordedTheyPaid', {
                         name
                       })
@@ -126,9 +135,22 @@ export function DeletionReview({
           ))}
         </View>
       ) : null}
-      <Notice>
-        {hasBalances ? t('settlingOnlyRecords') : t('leavingGroupsNote')}
-      </Notice>
+      {!hasBalances && !confirming ? (
+        <View className="flex-row items-center gap-3">
+          <IconTile icon={CircleCheck} />
+          <Text className="flex-1 text-base">{t('noPaymentsToRecord')}</Text>
+        </View>
+      ) : null}
+      {hasBalances ? (
+        <Notice>{t('settlingOnlyRecords')}</Notice>
+      ) : !confirming ? (
+        <Text
+          selectable
+          className="text-[15px] leading-[22px] text-muted-foreground"
+        >
+          {t('leavingGroupsNote')}
+        </Text>
+      ) : null}
     </>
   );
 }

@@ -6,7 +6,7 @@ import { nativeLargeTitle } from '@/i18n';
 import { useLargeText } from '@/lib/text-scale';
 
 export default function GroupsLayout() {
-  const { t } = useTranslation(['groups', 'common']);
+  const { t } = useTranslation(['groups', 'common', 'balances']);
   const largeText = useLargeText();
   return (
     <Stack
@@ -31,7 +31,7 @@ export default function GroupsLayout() {
       />
       <Stack.Screen
         name="[groupId]/simplified-debts"
-        options={{ title: t('simplifiedDebts') }}
+        options={{ title: t('balances:suggestedPayments') }}
       />
       <Stack.Screen
         name="[groupId]/members"

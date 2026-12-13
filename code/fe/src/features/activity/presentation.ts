@@ -59,6 +59,21 @@ export function activityRow(
         : i18n.t(net > 0n ? 'activity:lent' : 'activity:borrowed', {
             amount: isolate(formatMinorAmount(absMinor(net), displayCurrency))
           });
+    const billAction = item.eventType.endsWith('_CREATED')
+      ? own
+        ? 'activity:billAddedSelf'
+        : 'activity:billAdded'
+      : item.eventType.endsWith('_REPLACED')
+        ? own
+          ? 'activity:billEditedSelf'
+          : 'activity:billEdited'
+        : deleted
+          ? own
+            ? 'activity:billDeletedSelf'
+            : 'activity:billDeleted'
+          : own
+            ? 'activity:billUpdatedSelf'
+            : 'activity:billUpdated';
     const action = item.eventType.endsWith('_CREATED')
       ? own
         ? 'activity:recordAddedSelf'
@@ -76,7 +91,10 @@ export function activityRow(
             : 'activity:recordUpdated';
     return {
       title: expense
-        ? expense.description
+        ? i18n.t(billAction, {
+            actor,
+            description: isolate(expense.description)
+          })
         : i18n.t(
             payment?.from?.userId === currentUserId
               ? 'activity:paidByYou'
@@ -88,7 +106,11 @@ export function activityRow(
               to: name(payment?.to)
             }
           ),
-      subtitle: [i18n.t(action, { actor }), ledger && isolate(ledger), dated]
+      subtitle: [
+        !expense && i18n.t(action, { actor }),
+        ledger && isolate(ledger),
+        dated
+      ]
         .filter(Boolean)
         .join(' · '),
       amount: formatMinorAmount(

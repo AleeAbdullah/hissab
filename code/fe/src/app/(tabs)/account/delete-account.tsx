@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { Smartphone, UserRoundX } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
@@ -18,6 +19,7 @@ import {
 } from '@/components/ui';
 import { Button } from '@/components/ui/button';
 import { useDialog } from '@/components/ui/dialog';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import {
   deleteAccount,
@@ -25,6 +27,7 @@ import {
   profileQuery
 } from '@/features/account/api';
 import { DeletionReview } from '@/features/account/components/deletion-review';
+import { isolate } from '@/i18n';
 
 export default function DeleteAccountScreen() {
   const { t } = useTranslation(['account', 'common']);
@@ -129,14 +132,12 @@ export default function DeleteAccountScreen() {
         footer={
           <View className="gap-2">
             <Button onPress={() => setReviewed(true)}>
-              <Text>
-                {current.settlements.length
-                  ? t('settleAllAndContinue')
-                  : t('leaveGroupsAndContinue')}
+              <Text className="shrink text-center">
+                {t('continueToConfirmation')}
               </Text>
             </Button>
             <Button variant="ghost" onPress={() => router.back()}>
-              <Text>{t('illDoItMyself')}</Text>
+              <Text>{t('common:back')}</Text>
             </Button>
           </View>
         }
@@ -159,9 +160,17 @@ export default function DeleteAccountScreen() {
     attemptKey.current = null;
     dialog(
       t('deleteTallyStickAccount'),
-      blocked
-        ? t('deletionConfirmWithPlan')
-        : t('thisIsPermanentYourProfileIsAnonymizedAndEvery'),
+      current.settlements.length
+        ? t(
+            current.groups.length
+              ? 'deletionConfirmWithPlan'
+              : 'confirmPayments'
+          )
+        : t(
+            current.groups.length
+              ? 'confirmGroups'
+              : 'thisIsPermanentYourProfileIsAnonymizedAndEvery'
+          ),
       [
         { text: t('common:cancel'), style: 'cancel' },
         {
@@ -190,7 +199,7 @@ export default function DeleteAccountScreen() {
               {pending ? t('deletingAccount') : t('permanentlyDeleteAccount')}
             </Text>
           </Button>
-          {pending && blocked ? (
+          {pending && current.settlements.length ? (
             <Text
               selectable
               className="text-center text-[13px] leading-[18px] text-muted-foreground"
@@ -201,23 +210,65 @@ export default function DeleteAccountScreen() {
         </View>
       }
     >
-      {blocked ? null : (
-        <Card>
-          <Row title={t('nothingToSettle')} />
-        </Card>
+      <View className="gap-1">
+        <Text
+          selectable
+          accessibilityRole="header"
+          className="text-xl font-semibold"
+        >
+          {isolate(profile.data.email)}
+        </Text>
+        <Text className="text-base font-semibold text-destructive">
+          {t('permanent')}
+        </Text>
+      </View>
+      {blocked ? (
+        <DeletionReview
+          confirming
+          plan={current}
+          viewerId={profile.data.id}
+          displayCurrency={profile.data.displayCurrency}
+        />
+      ) : (
+        <Text className="text-[15px] leading-[22px] text-muted-foreground">
+          {t('nothingToSettle')}
+        </Text>
       )}
-      <View>
+      <View className="gap-2">
         <SectionLabel>{t('whenYouDelete')}</SectionLabel>
         <Card>
-          {blocked && current.settlements.length ? (
-            <Row title={t('summaryRecordSettlements')} />
-          ) : null}
-          {blocked && current.groups.length ? (
-            <Row title={t('summaryLeaveGroups')} />
-          ) : null}
-          <Row title={t('everyDeviceWillBeSignedOut')} />
-          <Row title={t('summaryAnonymize')} />
+          <Row
+            leading={
+              <Icon
+                as={Smartphone}
+                size={20}
+                className="text-muted-foreground"
+              />
+            }
+            title={t('everyDeviceWillBeSignedOut')}
+          />
+          <Row
+            leading={
+              <Icon
+                as={UserRoundX}
+                size={20}
+                className="text-muted-foreground"
+              />
+            }
+            title={t('summaryAnonymize')}
+          />
         </Card>
+        {blocked ? (
+          <Button
+            variant="link"
+            size="compact"
+            disabled={pending}
+            className="self-start px-0"
+            onPress={() => setReviewed(false)}
+          >
+            <Text>{t('reviewAgain')}</Text>
+          </Button>
+        ) : null}
       </View>
       <Field
         label={t('currentPassword')}

@@ -15,7 +15,7 @@
   "retry": "Réessayer",
   "label": "{{title}}. {{summary}}. {{amount}}",
   "loading": "Chargement…",
-  "seeAllInActivity": "Tout voir dans Activité",
+  "seeAllInActivity": "Voir l’activité partagée",
   "owesYou": "{{name}} vous doit",
   "youOwe": "Vous devez à {{name}}",
   "youReOwed": "On vous doit",
@@ -24,7 +24,7 @@
   "betweenTheTwoOfYouOutsideGroups": "Entre vous deux, hors groupes.",
   "everyoneInThisGroupIsSettled": "Tous les soldes de ce groupe sont réglés.",
   "settleUp": "Régler le solde",
-  "balanceDetails": "Détails du solde",
+  "balanceDetails": "Soldes",
   "groupBalancesDoNotAddUpToZero": "La somme des soldes du groupe n’est pas nulle.",
   "recordADifferentPayment": "Enregistrer un autre paiement",
   "openMembers_one": "{{count}} autre membre a un solde restant.",
@@ -50,5 +50,6 @@
   "people_many": "{{count}} personnes",
   "youPaidCategory": "Vous avez payé · {{category}}",
   "payersCategory": "Payeurs : {{count}} · {{category}}",
-  "youPaidPerson": "Vous avez payé {{recipient}}"
+  "youPaidPerson": "Vous avez payé {{recipient}}",
+  "yourBalanceSettled": "Votre solde est réglé"
 }

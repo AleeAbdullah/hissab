@@ -18,6 +18,7 @@ import {
   userBalancesQuery
 } from '@/features/balances/api';
 import { homeQuery } from '@/features/home/api';
+import { useLedgerName } from '@/features/ledger/use-ledger-name';
 import { replaceSettlement, settlementQuery } from '@/features/settlements/api';
 import {
   SettlementEditor,
@@ -46,6 +47,10 @@ export default function EditPaymentScreen() {
     setDirty(serialized !== baseline.current);
   }, []);
   const profile = useQuery(profileQuery);
+  const ledgerName = useLedgerName(
+    settlement.data?.ledgerId,
+    t('sharedLedger')
+  );
   const balances = useQuery({
     ...ledgerBalancesQuery(settlement.data?.ledgerId ?? ''),
     enabled: Boolean(settlement.data)
@@ -184,6 +189,7 @@ export default function EditPaymentScreen() {
         balances={balances.data}
         currentUserId={profile.data.id}
         displayCurrency={profile.data.displayCurrency}
+        ledgerName={ledgerName}
         members={members}
         saving={busy}
         onDraftChange={onDraftChange}

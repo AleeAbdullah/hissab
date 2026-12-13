@@ -58,7 +58,7 @@ export function ConnectionCandidateCard({
             )}
           </Button>
         ) : null}
-        {requestSent || candidate.state === 'PENDING_OUTGOING' ? (
+        {candidate.state === 'PENDING_OUTGOING' ? (
           <Text
             selectable
             accessibilityLiveRegion="polite"

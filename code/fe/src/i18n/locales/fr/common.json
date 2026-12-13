@@ -3,7 +3,7 @@
   "done": "Terminé",
   "back": "Retour",
   "amount": "Montant",
-  "amountLabel": "Montant en {{currency}}",
+  "amountLabel": "{{label}} en {{currency}}",
   "zero": "0",
   "today": "Aujourd’hui",
   "yesterday": "Hier",

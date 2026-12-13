@@ -43,6 +43,9 @@ export function AuthLegalLinks({ agreement = false }: { agreement?: boolean }) {
           components={{
             terms,
             privacy,
+            line: (
+              <Text className="w-full text-center text-[13px] leading-[18px] text-muted-foreground" />
+            ),
             copy: (
               <Text className="text-[13px] leading-[18px] text-muted-foreground" />
             ),

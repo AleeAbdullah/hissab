@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp } from 'lucide-react-native';
+import { ChevronRight, HandCoins, Split } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, TextInput, View } from 'react-native';
@@ -12,7 +12,14 @@ import type {
 import type { CreateExpenseDto } from '@/api/generated/types.gen';
 import { AmountField } from '@/components/amount-field';
 import { DateField } from '@/components/date-field';
-import { ErrorMessage, Field, Screen, SegmentedControl } from '@/components/ui';
+import {
+  Card,
+  ErrorMessage,
+  Field,
+  Row,
+  Screen,
+  SectionLabel
+} from '@/components/ui';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -27,7 +34,8 @@ import type { LedgerDraftMember } from '@/features/ledger/draft';
 import { CategoryPicker } from '@/features/personal/components/category-picker';
 import { isolate } from '@/i18n';
 import { todayDate } from '@/lib/dates';
-import { parseMinorAmount, minorToInput, formatMinorAmount } from '@/lib/money';
+import { formatMinorAmount, parseMinorAmount } from '@/lib/money';
+import { cn } from '@/lib/utils';
 
 export type ExpenseFormDraft = {
   amount: string;
@@ -67,10 +75,6 @@ export function ExpenseEditor({
   saving: boolean;
 }) {
   const { t } = useTranslation(['expenses', 'common']);
-  const SPLIT_METHODS = [
-    { value: 'EQUAL', label: t('equal') },
-    { value: 'EXACT', label: t('exact') }
-  ] as const;
   const initial = expense
     ? expenseInitialValues(expense)
     : (savedDraft ?? null);
@@ -103,7 +107,7 @@ export function ExpenseEditor({
     field: string;
     focusUserId?: string;
   } | null>(null);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<'payers' | 'split' | null>(null);
   const scroll = useRef<ScrollView>(null);
   const amountInput = useRef<TextInput>(null);
   const descriptionInput = useRef<TextInput>(null);
@@ -179,6 +183,20 @@ export function ExpenseEditor({
     if (payerUserIds.length === 1)
       setPayerAmounts((values) => ({ ...values, [payerUserIds[0]]: value }));
   };
+  const built = buildExpenseBody({
+    amount,
+    categoryCode,
+    description,
+    exactAmounts,
+    occurredDate,
+    payerAmounts:
+      payerUserIds.length === 1
+        ? { ...payerAmounts, [payerUserIds[0]]: amount }
+        : payerAmounts,
+    payerUserIds,
+    participantUserIds,
+    splitMethod
+  });
   const save = () => {
     if (
       saving ||
@@ -187,20 +205,6 @@ export function ExpenseEditor({
       categories.error
     )
       return;
-    const built = buildExpenseBody({
-      amount,
-      categoryCode,
-      description,
-      exactAmounts,
-      occurredDate,
-      payerAmounts:
-        payerUserIds.length === 1
-          ? { ...payerAmounts, [payerUserIds[0]]: amount }
-          : payerAmounts,
-      payerUserIds,
-      participantUserIds,
-      splitMethod
-    });
     if ('error' in built) {
       const ids = built.field === 'payers' ? payerUserIds : participantUserIds;
       const values = built.field === 'payers' ? payerAmounts : exactAmounts;
@@ -211,7 +215,7 @@ export function ExpenseEditor({
             (id) => BigInt(parseMinorAmount(values[id] ?? '') ?? '0') <= 0n
           ) ?? ids[0]
       });
-      if (['payers', 'split', 'category'].includes(built.field))
+      if (built.field === 'payers' || built.field === 'split')
         setExpanded(built.field);
       return;
     }
@@ -221,37 +225,59 @@ export function ExpenseEditor({
   };
   const total = parseMinorAmount(amount) ?? '0';
   const equal = equalAllocations(total, participantUserIds);
-  const allocationStatus = (
-    ids: string[],
-    values: Record<string, string>,
-    context: 'payers' | 'split'
-  ) => {
-    const assigned = ids.reduce(
-      (sum, id) => sum + BigInt(parseMinorAmount(values[id] ?? '') ?? '0'),
-      0n
-    );
-    const remaining = BigInt(total) - assigned;
-    const amount = isolate(
-      formatMinorAmount(
-        (remaining < 0n ? -remaining : remaining).toString(),
-        displayCurrency
-      )
-    );
-    return remaining === 0n
-      ? context === 'split'
-        ? t('splitComplete', { amount })
-        : t('paidComplete', {
-            amount: isolate(formatMinorAmount(total, displayCurrency))
-          })
-      : t(
-          remaining < 0n
-            ? 'overassigned'
-            : context === 'split'
-              ? 'splitRemaining'
-              : 'payerRemaining',
-          { amount }
-        );
-  };
+  const disabled =
+    saving ||
+    BigInt(total) <= 0n ||
+    !description.trim() ||
+    !categoryCode ||
+    categories.isLoading ||
+    Boolean(categories.error);
+  const payers = payerUserIds.map((id) => {
+    const name =
+      id === currentUserId
+        ? t('you')
+        : (members.find((member) => member.userId === id)?.displayName ??
+          t('member'));
+    if (total === '0') return isolate(name);
+    const paid =
+      payerUserIds.length === 1
+        ? total
+        : parseMinorAmount(payerAmounts[id] ?? '');
+    if (!paid) return isolate(name);
+    return t('memberShare', {
+      name: isolate(name),
+      amount: isolate(formatMinorAmount(paid, displayCurrency))
+    });
+  });
+  const [participant] = participantUserIds;
+  const people =
+    participantUserIds.length === 1
+      ? isolate(
+          participant === currentUserId
+            ? t('you')
+            : (members.find((member) => member.userId === participant)
+                ?.displayName ?? t('member'))
+        )
+      : t(splitMethod === 'EQUAL' ? 'equalPeople' : 'exactPeople', {
+          count: participantUserIds.length
+        });
+  const evenShare =
+    splitMethod === 'EQUAL' &&
+    total !== '0' &&
+    participantUserIds.length > 0 &&
+    new Set(Object.values(equal)).size === 1;
+  const paidByUser =
+    'body' in built
+      ? built.body.payers.find((payer) => payer.userId === currentUserId)
+          ?.amountMinor
+      : undefined;
+  const userShare =
+    splitMethod === 'EQUAL'
+      ? equal[currentUserId]
+      : participantUserIds.includes(currentUserId)
+        ? parseMinorAmount(exactAmounts[currentUserId] ?? '')
+        : undefined;
+  const net = BigInt(paidByUser ?? '0') - BigInt(userShare ?? '0');
   const block = (field: string, content: ReactNode) => (
     <View
       onLayout={(event) => {
@@ -259,37 +285,23 @@ export function ExpenseEditor({
       }}
       className="gap-2"
     >
-      {validation?.field === field ? (
+      {'error' in built &&
+      built.field === field &&
+      (field === 'payers' ||
+        field === 'split' ||
+        validation?.field === field) ? (
         <Text
           accessibilityLiveRegion="polite"
-          className="text-[15px] text-destructive"
+          className={cn(
+            'text-[15px] text-destructive',
+            field !== 'amount' && field !== 'description' && 'px-4 pt-3'
+          )}
         >
-          {t(validation.error)}
+          {t(built.error)}
         </Text>
       ) : null}
       {content}
     </View>
-  );
-  const expand = (field: string, title: string, detail: string) => (
-    <Button
-      variant="ghost"
-      disabled={saving}
-      accessibilityState={{ expanded: expanded === field, disabled: saving }}
-      className="w-full justify-start rounded-none border-b border-border py-3"
-      onPress={() => setExpanded(expanded === field ? null : field)}
-    >
-      <View className="min-w-0 flex-1">
-        <Text className="text-base font-semibold">{title}</Text>
-        <Text className="text-[15px] font-normal text-muted-foreground">
-          {detail}
-        </Text>
-      </View>
-      <Icon
-        as={expanded === field ? ChevronUp : ChevronDown}
-        size={20}
-        className="text-muted-foreground"
-      />
-    </Button>
   );
   return (
     <Screen
@@ -297,15 +309,23 @@ export function ExpenseEditor({
       footer={
         <View className="gap-2">
           {error ? <ErrorMessage error={error} /> : null}
+          {!amount.trim() ? (
+            <Text className="text-center text-[13px] leading-[18px] text-muted-foreground">
+              {t('enterTotalFirst')}
+            </Text>
+          ) : 'error' in built &&
+            (built.field === 'description' || built.field === 'category') ? (
+            <Text className="text-center text-[13px] leading-[18px] text-muted-foreground">
+              {t(
+                built.field === 'description' && !categoryCode
+                  ? 'addDetails'
+                  : built.error
+              )}
+            </Text>
+          ) : null}
           <Button
-            disabled={
-              saving || categories.isLoading || Boolean(categories.error)
-            }
-            accessibilityState={{
-              disabled:
-                saving || categories.isLoading || Boolean(categories.error),
-              busy: saving
-            }}
+            disabled={disabled}
+            accessibilityState={{ disabled, busy: saving }}
             onPress={save}
           >
             {saving ? (
@@ -317,14 +337,6 @@ export function ExpenseEditor({
         </View>
       }
     >
-      {ledgerName !== '' ? (
-        <Text
-          selectable
-          className="text-[15px] leading-[22px] text-muted-foreground"
-        >
-          {ledgerName ?? t('sharedLedger')}
-        </Text>
-      ) : null}
       {expense ? (
         <Text selectable className="text-muted-foreground">
           {t('savingCreatesANewRevisionHistoryIs')}
@@ -333,14 +345,72 @@ export function ExpenseEditor({
       {block(
         'amount',
         <AmountField
+          label={
+            ledgerName
+              ? t('billTotalFor', { name: isolate(ledgerName) })
+              : t('billTotal')
+          }
           inputRef={amountInput}
           autoFocus={!expense}
           displayCurrency={displayCurrency}
           value={amount}
+          error={
+            amount.trim() && 'error' in built && built.field === 'amount'
+              ? t(built.error)
+              : undefined
+          }
           onChangeText={updateAmount}
           editable={!saving}
         />
       )}
+      <Card>
+        {block(
+          'payers',
+          <Row
+            title={t('whoPaid')}
+            className="py-2"
+            subtitle={payers.length ? payers.join(' · ') : t('choosePayers')}
+            leading={<Icon as={HandCoins} size={22} className="text-primary" />}
+            trailing={
+              total !== '0' ? (
+                <Icon as={ChevronRight} size={20} className="text-primary" />
+              ) : null
+            }
+            disabled={saving || total === '0'}
+            onPress={() => setExpanded('payers')}
+          />
+        )}
+        {block(
+          'split',
+          <Row
+            title={t('whoShares')}
+            className="py-2"
+            subtitle={
+              evenShare
+                ? participantUserIds.length === 1
+                  ? t('memberShare', {
+                      name: people,
+                      amount: isolate(formatMinorAmount(total, displayCurrency))
+                    })
+                  : t('equalSummary', {
+                      people,
+                      amount: isolate(
+                        formatMinorAmount(equal[participant], displayCurrency)
+                      )
+                    })
+                : people
+            }
+            leading={<Icon as={Split} size={22} className="text-primary" />}
+            trailing={
+              total !== '0' ? (
+                <Icon as={ChevronRight} size={20} className="text-primary" />
+              ) : null
+            }
+            disabled={saving || total === '0'}
+            onPress={() => setExpanded('split')}
+          />
+        )}
+      </Card>
       {block(
         'description',
         <Field
@@ -355,186 +425,125 @@ export function ExpenseEditor({
           editable={!saving}
         />
       )}
-      {block(
-        'category',
-        <>
-          <Text className="text-[13px] text-muted-foreground">
-            {t('category')}
-          </Text>
-          <CategoryPicker
-            categories={categories.data ?? []}
-            loading={categories.isLoading}
+      <Card>
+        {block(
+          'category',
+          <>
+            <CategoryPicker
+              categories={categories.data ?? []}
+              loading={categories.isLoading}
+              disabled={saving}
+              value={categoryCode}
+              onChange={(code) => {
+                setCategoryCode(code);
+                if (validation?.field === 'category') setValidation(null);
+              }}
+            />
+            {categories.error ? (
+              <>
+                <ErrorMessage error={categories.error} />
+                <Button variant="outline" onPress={() => categories.refetch()}>
+                  <Text>{t('retryCategories')}</Text>
+                </Button>
+              </>
+            ) : null}
+          </>
+        )}
+        {block(
+          'date',
+          <DateField
+            allowFuture
             disabled={saving}
-            value={categoryCode}
-            onChange={(code) => {
-              setCategoryCode(code);
-              if (validation?.field === 'category') setValidation(null);
+            value={occurredDate}
+            onChange={(value) => {
+              if (!saving) setOccurredDate(value);
             }}
           />
-          {categories.error ? (
-            <>
-              <ErrorMessage error={categories.error} />
-              <Button variant="outline" onPress={() => categories.refetch()}>
-                <Text>{t('retryCategories')}</Text>
-              </Button>
-            </>
-          ) : null}
-        </>
-      )}
-      {block(
-        'date',
-        <DateField
-          allowFuture
-          disabled={saving}
-          value={occurredDate}
-          onChange={(value) => {
-            if (!saving) setOccurredDate(value);
+        )}
+      </Card>
+      {expanded ? (
+        <MemberAmounts
+          displayCurrency={displayCurrency}
+          members={members.map((member) =>
+            member.userId === currentUserId
+              ? { ...member, displayName: t('you') }
+              : member
+          )}
+          amounts={expanded === 'payers' ? payerAmounts : exactAmounts}
+          selectedUserIds={
+            expanded === 'payers' ? payerUserIds : participantUserIds
+          }
+          splitMethod={expanded === 'payers' ? undefined : splitMethod}
+          totalMinor={total}
+          onAmountRef={(id, node) => {
+            const inputs = expanded === 'payers' ? payerInputs : splitInputs;
+            inputs.current[id] = node;
+          }}
+          onClose={() => setExpanded(null)}
+          onApply={(ids, values, method) => {
+            if (method) {
+              setParticipantUserIds(ids);
+              setExactAmounts(values);
+              setSplitMethod(method);
+            } else {
+              setPayerUserIds(ids);
+              setPayerAmounts(values);
+            }
+            setValidation(null);
+            setExpanded(null);
           }}
         />
-      )}
-      {block(
-        'payers',
-        <>
-          {expand(
-            'payers',
-            t('paidBy'),
-            payerUserIds.length
-              ? payerUserIds
-                  .map((id) =>
-                    isolate(
-                      members.find((member) => member.userId === id)
-                        ?.displayName ?? t('member')
-                    )
-                  )
-                  .join(', ')
-              : t('choosePayers')
-          )}
-          {expanded === 'payers' ? (
-            <>
-              <MemberAmounts
-                label={t('payers')}
-                amounts={payerAmounts}
-                displayCurrency={displayCurrency}
-                members={members}
-                selectedUserIds={payerUserIds}
-                showAmounts={payerUserIds.length > 1}
-                disabled={saving}
-                onAmountRef={(id, node) => {
-                  payerInputs.current[id] = node;
-                }}
-                onAmountsChange={setPayerAmounts}
-                onSelectionChange={(ids) => {
-                  setPayerUserIds(ids);
-                  if (ids.length === 1)
-                    setPayerAmounts((values) => ({
-                      ...values,
-                      [ids[0]]: amount
-                    }));
-                }}
-              />
-              <Text selectable className="text-[15px]">
-                {allocationStatus(
-                  payerUserIds,
-                  payerUserIds.length === 1
-                    ? { [payerUserIds[0]]: amount }
-                    : payerAmounts,
-                  'payers'
-                )}
-              </Text>
-            </>
-          ) : null}
-        </>
-      )}
-      {block(
-        'split',
-        <>
-          {expand(
-            'split',
-            t('split'),
-            t(splitMethod === 'EQUAL' ? 'equalPeople' : 'exactPeople', {
-              count: participantUserIds.length
-            })
-          )}
-          {splitMethod === 'EQUAL' ? (
-            <Text
-              selectable
-              className="text-[15px] leading-[22px] text-muted-foreground"
-            >
-              {participantUserIds
-                .map((id) =>
-                  t('memberShare', {
-                    name: isolate(
-                      members.find((member) => member.userId === id)
-                        ?.displayName ?? t('member')
-                    ),
+      ) : null}
+      {'body' in built ? (
+        <View className="gap-2">
+          <View className="flex-row flex-wrap items-center justify-between gap-2">
+            <SectionLabel>{t('breakdown')}</SectionLabel>
+            <Text className="text-[15px] font-semibold">
+              {net === 0n
+                ? paidByUser || BigInt(userShare ?? 0) > 0n
+                  ? t('youPaidYourShare')
+                  : t('youreNotPartOfThisExpense')
+                : t(net > 0n ? 'youLent' : 'youBorrowed', {
                     amount: isolate(
-                      formatMinorAmount(equal[id] ?? '0', displayCurrency)
-                    )
-                  })
-                )
-                .join(' · ')}
-            </Text>
-          ) : null}
-          {expanded === 'split' ? (
-            <>
-              <SegmentedControl
-                options={SPLIT_METHODS}
-                value={splitMethod}
-                disabled={saving}
-                onChange={(method) => {
-                  setSplitMethod(method);
-                  if (
-                    method === 'EXACT' &&
-                    !Object.values(exactAmounts).some(Boolean)
-                  )
-                    setExactAmounts(
-                      Object.fromEntries(
-                        Object.entries(equal).map(([id, minor]) => [
-                          id,
-                          minorToInput(minor)
-                        ])
+                      formatMinorAmount(
+                        (net < 0n ? -net : net).toString(),
+                        displayCurrency
                       )
-                    );
-                }}
-              />
-              <MemberAmounts
-                label={t('participants')}
-                amounts={exactAmounts}
-                displayCurrency={displayCurrency}
-                members={members}
-                selectedUserIds={participantUserIds}
-                showAmounts={splitMethod === 'EXACT'}
-                disabled={saving}
-                onAmountRef={(id, node) => {
-                  splitInputs.current[id] = node;
-                }}
-                onAmountsChange={setExactAmounts}
-                onSelectionChange={setParticipantUserIds}
-              />
-              {splitMethod === 'EXACT' ? (
-                <>
-                  <Text selectable className="text-[15px]">
-                    {allocationStatus(
-                      participantUserIds,
-                      exactAmounts,
-                      'split'
-                    )}
-                  </Text>
-                  <Button
-                    variant="link"
-                    size="compact"
-                    className="justify-start px-0"
-                    disabled={saving}
-                    onPress={() => setSplitMethod('EQUAL')}
-                  >
-                    <Text>{t('resetToEqualSplit')}</Text>
-                  </Button>
-                </>
-              ) : null}
-            </>
-          ) : null}
-        </>
-      )}
+                    )
+                  })}
+            </Text>
+          </View>
+          <Card>
+            {members.map((member) => {
+              const id = member.userId;
+              const paid = built.body.payers.find(
+                (payer) => payer.userId === id
+              )?.amountMinor;
+              const share =
+                built.body.split.method === 'EQUAL'
+                  ? equal[id]
+                  : built.body.split.allocations.find(
+                      (allocation) => allocation.userId === id
+                    )?.amountMinor;
+              if (!paid && BigInt(share ?? 0) === 0n) return null;
+              return (
+                <Row
+                  key={id}
+                  title={id === currentUserId ? t('you') : member.displayName}
+                  subtitle={t('paidAndShare', {
+                    paid: isolate(
+                      formatMinorAmount(paid ?? '0', displayCurrency)
+                    ),
+                    share: isolate(
+                      formatMinorAmount(share ?? '0', displayCurrency)
+                    )
+                  })}
+                />
+              );
+            })}
+          </Card>
+        </View>
+      ) : null}
       <Text
         selectable
         className="text-[13px] leading-[18px] text-muted-foreground"

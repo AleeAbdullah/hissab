@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { signIn } from '@/features/auth/api';
 import { AuthLegalLinks } from '@/features/auth/components/auth-legal-links';
+import { AuthPageHeader } from '@/features/auth/components/auth-page-header';
 import { isEmail } from '@/features/auth/validation';
 
 export default function SignInScreen() {
@@ -65,22 +66,7 @@ export default function SignInScreen() {
         </View>
       }
     >
-      <View className="gap-3 pb-2">
-        <Text
-          selectable
-          accessibilityRole="header"
-          className="font-serif text-[48px] font-medium leading-[52px]"
-        >
-          {t('tallyStick')}
-        </Text>
-        <View className="h-px w-12 bg-primary" />
-        <Text
-          selectable
-          className="text-[17px] leading-[24px] text-muted-foreground"
-        >
-          {t('welcomeBack')}
-        </Text>
-      </View>
+      <AuthPageHeader title={t('signIn')} description={t('welcomeBack')} />
       {mutation.error ? <ErrorMessage error={mutation.error} /> : null}
       <Field
         label={t('email')}

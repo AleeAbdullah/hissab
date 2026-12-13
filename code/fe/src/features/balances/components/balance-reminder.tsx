@@ -102,7 +102,11 @@ export function BalanceReminder({
             )
           }
         >
-          <Text>{mutation.isPending ? t('sending') : t('remind')}</Text>
+          <Text className="shrink text-center">
+            {mutation.isPending
+              ? t('sending')
+              : t('remindName', { name: isolate(member.displayName) })}
+          </Text>
         </Button>
       )}
       {mutation.error ? <ErrorMessage error={mutation.error} /> : null}

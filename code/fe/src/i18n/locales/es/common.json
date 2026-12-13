@@ -3,7 +3,7 @@
   "done": "Listo",
   "back": "Atrás",
   "amount": "Importe",
-  "amountLabel": "Importe en {{currency}}",
+  "amountLabel": "{{label}} en {{currency}}",
   "zero": "0",
   "today": "Hoy",
   "yesterday": "Ayer",

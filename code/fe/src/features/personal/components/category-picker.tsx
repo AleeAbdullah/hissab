@@ -4,6 +4,8 @@ import {
   BusFront,
   Check,
   Clapperboard,
+  ChevronRight,
+  X,
   CircleDollarSign,
   Gift,
   HeartPulse,
@@ -17,14 +19,18 @@ import {
   Wallet,
   type LucideIcon
 } from 'lucide-react-native';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import type { PersonalCategoryCode } from '@/api/contracts';
+import { Row } from '@/components/ui';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { categoryName } from '@/i18n/categories';
+import { useLargeText } from '@/lib/text-scale';
 import { cn } from '@/lib/utils';
 
 export const CATEGORY_ICONS: Record<PersonalCategoryCode, LucideIcon> = {
@@ -59,7 +65,9 @@ export function CategoryPicker<T extends PersonalCategoryCode>({
   onChange: (code: T) => void;
   value: T | null;
 }) {
-  const { t } = useTranslation(['personal', 'common']);
+  const { t } = useTranslation(['personal', 'common', 'expenses']);
+  const [open, setOpen] = useState(false);
+  const largeText = useLargeText();
   if (loading)
     return (
       <View className="min-h-12 items-start justify-center">
@@ -70,59 +78,119 @@ export function CategoryPicker<T extends PersonalCategoryCode>({
       </View>
     );
   return (
-    <View
-      accessibilityLabel={t('category')}
-      accessibilityRole="radiogroup"
-      className="flex-row flex-wrap gap-y-2"
-    >
-      {categories.map((category) => {
-        const selected = category.code === value;
-        return (
-          <Button
-            key={category.code}
-            variant="ghost"
-            role="radio"
-            accessibilityLabel={categoryName(category.code)}
-            disabled={disabled}
-            accessibilityState={{ checked: selected, disabled }}
-            className="h-auto w-1/4 flex-col justify-start gap-1.5 px-0.5 py-1"
-            onPress={() => onChange(category.code)}
-          >
-            <View
-              className={cn(
-                'size-12 items-center justify-center rounded-full bg-muted',
-                selected && 'bg-primary'
-              )}
-            >
-              <Icon
-                as={CATEGORY_ICONS[category.code]}
-                size={22}
-                className={
-                  selected ? 'text-primary-foreground' : 'text-foreground'
-                }
-              />
-              {selected ? (
-                <View className="absolute -bottom-0.5 -end-0.5 size-5 items-center justify-center rounded-full border border-border bg-card">
-                  <Icon as={Check} size={12} className="text-primary" />
+    <>
+      <Row
+        title={t('category')}
+        leading={
+          <Icon
+            as={value ? CATEGORY_ICONS[value] : Shapes}
+            size={20}
+            className="text-primary"
+          />
+        }
+        detail={value ? categoryName(value) : t('expenses:chooseCategory')}
+        detailClassName={!value ? 'text-primary' : undefined}
+        trailing={<Icon as={ChevronRight} size={18} className="text-primary" />}
+        disabled={disabled || categories.length === 0}
+        onPress={() => setOpen(true)}
+      />
+      {open ? (
+        <Modal
+          visible
+          transparent
+          animationType="slide"
+          onRequestClose={() => setOpen(false)}
+        >
+          <SafeAreaProvider>
+            <View className="flex-1 justify-end">
+              <View className="absolute inset-0 bg-scrim opacity-50 dark:opacity-70" />
+              <SafeAreaView
+                edges={['bottom']}
+                accessibilityViewIsModal
+                onAccessibilityEscape={() => setOpen(false)}
+                className="max-h-[92%] rounded-t-[20px] bg-background"
+              >
+                <View className="flex-row items-center gap-2 px-5 pt-4">
+                  <Text
+                    accessibilityRole="header"
+                    className="min-w-0 flex-1 text-2xl font-semibold"
+                  >
+                    {t('expenses:chooseCategory')}
+                  </Text>
+                  <Button
+                    variant="ghost"
+                    className="w-12 px-0"
+                    accessibilityLabel={t('common:cancel')}
+                    onPress={() => setOpen(false)}
+                  >
+                    <Icon as={X} size={22} />
+                  </Button>
                 </View>
-              ) : null}
+                <ScrollView
+                  className="shrink"
+                  contentContainerClassName="gap-4 p-5 pt-2"
+                  keyboardShouldPersistTaps="handled"
+                >
+                  <Text className="text-[15px] leading-[22px] text-muted-foreground">
+                    {t(
+                      categories.some((item) => item.code === 'SALARY')
+                        ? 'incomeQuestion'
+                        : 'expenseQuestion'
+                    )}
+                  </Text>
+                  <View
+                    accessibilityLabel={t('category')}
+                    accessibilityRole="radiogroup"
+                    className="-mx-1 flex-row flex-wrap"
+                  >
+                    {categories.map((category) => {
+                      const selected = category.code === value;
+                      return (
+                        <View
+                          key={category.code}
+                          className={largeText ? 'w-full p-1' : 'w-1/2 p-1'}
+                        >
+                          <Button
+                            variant="ghost"
+                            role="radio"
+                            accessibilityLabel={categoryName(category.code)}
+                            disabled={disabled}
+                            accessibilityState={{ checked: selected, disabled }}
+                            onPress={() => {
+                              onChange(category.code);
+                              setOpen(false);
+                            }}
+                            className={cn(
+                              'h-auto flex-1 justify-start gap-2 border border-border bg-card px-3 py-4',
+                              selected && 'border-primary bg-accent'
+                            )}
+                          >
+                            <Icon
+                              as={CATEGORY_ICONS[category.code]}
+                              size={20}
+                              className="text-primary"
+                            />
+                            <Text className="min-w-0 flex-1 text-[15px] font-medium leading-5">
+                              {categoryName(category.code)}
+                            </Text>
+                            {selected ? (
+                              <Icon
+                                as={Check}
+                                className="text-primary"
+                                size={16}
+                              />
+                            ) : null}
+                          </Button>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+              </SafeAreaView>
             </View>
-            <Text
-              numberOfLines={2}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-              className={cn(
-                'text-center text-xs leading-4',
-                selected
-                  ? 'font-semibold text-primary'
-                  : 'font-normal text-foreground'
-              )}
-            >
-              {categoryName(category.code)}
-            </Text>
-          </Button>
-        );
-      })}
-    </View>
+          </SafeAreaProvider>
+        </Modal>
+      ) : null}
+    </>
   );
 }

@@ -19,7 +19,7 @@ import {
   ScrollView,
   View
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import type { ActivityArea } from '@/api/contracts';
 import { ErrorMessage } from '@/components/ui';
@@ -29,7 +29,7 @@ import { Text } from '@/components/ui/text';
 import { isolate } from '@/i18n';
 
 export const activityAreas: {
-  label: string;
+  label: 'all' | 'expenses' | 'payments' | 'groups' | 'friends';
   value?: ActivityArea;
   icon: LucideIcon;
 }[] = [
@@ -65,12 +65,12 @@ export function ActivityFilterSheet({
   onApply: (filters: ActivityFilters) => void;
 }) {
   const { t } = useTranslation(['activity', 'common']);
-  const area = filters.area;
+  const [area, setArea] = useState(filters.area);
   const [ledgerId, setLedgerId] = useState(filters.ledgerId);
-  const [expanded, setExpanded] = useState<'ledger' | null>('ledger');
+  const [expanded, setExpanded] = useState<'ledger' | 'area' | null>('ledger');
   const heading = useRef<View>(null);
-  const count = Number(Boolean(ledgerId));
-  const section = (id: 'ledger', title: string, summary?: string) => (
+  const count = Number(Boolean(ledgerId)) + Number(Boolean(area));
+  const section = (id: 'ledger' | 'area', title: string, summary?: string) => (
     <Button
       variant="ghost"
       accessibilityLabel={t(summary ? 'summaryLabel' : 'plainLabel', {
@@ -139,112 +139,140 @@ export function ActivityFilterSheet({
         }
       }}
     >
-      <View className="flex-1 justify-end">
-        <Pressable
-          className="absolute inset-0 bg-scrim opacity-50 dark:opacity-70"
-          accessible={false}
-          importantForAccessibility="no"
-          onPress={onClose}
-        />
-        <SafeAreaView
-          edges={['bottom']}
-          accessibilityViewIsModal
-          onAccessibilityEscape={onClose}
-          className="h-[92%] rounded-t-[20px] bg-background"
-        >
-          <View className="flex-row items-center justify-between px-5 pt-4">
-            <View
-              ref={heading}
-              accessible
-              accessibilityRole="header"
-              className="min-w-0 flex-1"
-            >
-              <Text className="text-[32px] font-semibold leading-[38px]">
-                {t('filters')}
-              </Text>
-            </View>
-            <Button
-              className="w-12 px-0"
-              variant="ghost"
-              accessibilityLabel={t('closeFilters')}
-              onPress={onClose}
-            >
-              <Icon as={X} size={24} />
-            </Button>
-          </View>
-          <ScrollView
-            className="flex-1"
-            contentContainerClassName="px-5 pb-4"
-            showsVerticalScrollIndicator={false}
+      <SafeAreaProvider>
+        <View className="flex-1 justify-end">
+          <Pressable
+            className="absolute inset-0 bg-scrim opacity-50 dark:opacity-70"
+            accessible={false}
+            importantForAccessibility="no"
+            onPress={onClose}
+          />
+          <SafeAreaView
+            edges={['bottom']}
+            accessibilityViewIsModal
+            onAccessibilityEscape={onClose}
+            className="h-[92%] rounded-t-[20px] bg-background"
           >
-            {error ? (
-              <View className="gap-2">
-                <ErrorMessage error={error} />
-                <Button variant="outline" onPress={onRetry}>
-                  <Text>{t('retryLoadingLedgers')}</Text>
-                </Button>
+            <View className="flex-row items-center justify-between px-5 pt-4">
+              <View
+                ref={heading}
+                accessible
+                accessibilityRole="header"
+                className="min-w-0 flex-1"
+              >
+                <Text className="text-[32px] font-semibold leading-[38px]">
+                  {t('filters')}
+                </Text>
               </View>
-            ) : null}
-            {section(
-              'ledger',
-              t('groupOrFriend'),
-              ledgers.find((item) => item.id === ledgerId)?.name ??
-                t('allGroupsAndFriends')
-            )}
-            {expanded === 'ledger' ? (
-              <>
-                {choice(
-                  'all-ledgers',
-                  t('allGroupsAndFriends'),
-                  !ledgerId,
-                  () => setLedgerId(undefined)
-                )}
-                {loading ? <Text>{t('loadingLedgers')}</Text> : null}
-                {[undefined, 'GROUP', 'DIRECT'].map((type) => {
-                  const choices = ledgers.filter((item) => item.type === type);
-                  return choices.length ? (
-                    <View key={type ?? 'history'}>
-                      <Text
-                        accessibilityRole="header"
-                        className="pt-4 text-[15px] font-semibold text-muted-foreground"
-                      >
-                        {type === 'GROUP'
-                          ? t('groups')
-                          : type === 'DIRECT'
-                            ? t('friends')
-                            : t('selectedHistory')}
-                      </Text>
-                      {choices.map((item) =>
-                        choice(
-                          item.id,
-                          item.name,
-                          ledgerId === item.id,
-                          () => setLedgerId(item.id),
-                          item.subtitle
-                        )
-                      )}
-                    </View>
-                  ) : null;
-                })}
-              </>
-            ) : null}
-          </ScrollView>
-          <View className="gap-2 border-t border-border px-5 py-3">
-            <Button onPress={() => onApply({ area, ledgerId })}>
-              <Text>{t('seeResults')}</Text>
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={!count}
-              onPress={() => setLedgerId(undefined)}
+              <Button
+                className="w-12 px-0"
+                variant="ghost"
+                accessibilityLabel={t('closeFilters')}
+                onPress={onClose}
+              >
+                <Icon as={X} size={24} />
+              </Button>
+            </View>
+            <ScrollView
+              className="flex-1"
+              contentContainerClassName="px-5 pb-4"
+              showsVerticalScrollIndicator={false}
             >
-              <Text className="text-primary">
-                {t('clearFilters', { count })}
-              </Text>
-            </Button>
-          </View>
-        </SafeAreaView>
-      </View>
+              {error ? (
+                <View className="gap-2">
+                  <ErrorMessage error={error} />
+                  <Button variant="outline" onPress={onRetry}>
+                    <Text>{t('retryLoadingLedgers')}</Text>
+                  </Button>
+                </View>
+              ) : null}
+              {section(
+                'area',
+                t('activityType'),
+                t(
+                  activityAreas.find((item) => item.value === area)?.label ??
+                    'all'
+                )
+              )}
+              {expanded === 'area'
+                ? activityAreas.map((item) =>
+                    choice(
+                      item.label,
+                      t(item.label),
+                      area === item.value,
+                      () => setArea(item.value),
+                      undefined,
+                      item.icon
+                    )
+                  )
+                : null}
+              {section(
+                'ledger',
+                t('groupOrFriend'),
+                ledgers.find((item) => item.id === ledgerId)?.name ??
+                  t('allGroupsAndFriends')
+              )}
+              {expanded === 'ledger' ? (
+                <>
+                  {choice(
+                    'all-ledgers',
+                    t('allGroupsAndFriends'),
+                    !ledgerId,
+                    () => setLedgerId(undefined)
+                  )}
+                  {loading ? <Text>{t('loadingLedgers')}</Text> : null}
+                  {[undefined, 'GROUP', 'DIRECT'].map((type) => {
+                    const choices = ledgers.filter(
+                      (item) => item.type === type
+                    );
+                    return choices.length ? (
+                      <View key={type ?? 'history'}>
+                        <Text
+                          accessibilityRole="header"
+                          className="pt-4 text-[15px] font-semibold text-muted-foreground"
+                        >
+                          {type === 'GROUP'
+                            ? t('groups')
+                            : type === 'DIRECT'
+                              ? t('friends')
+                              : t('selectedHistory')}
+                        </Text>
+                        {choices.map((item) =>
+                          choice(
+                            item.id,
+                            item.name,
+                            ledgerId === item.id,
+                            () => setLedgerId(item.id),
+                            item.subtitle
+                          )
+                        )}
+                      </View>
+                    ) : null;
+                  })}
+                </>
+              ) : null}
+            </ScrollView>
+            <View className="gap-2 border-t border-border px-5 py-3">
+              <Button onPress={() => onApply({ area, ledgerId })}>
+                <Text>{t('seeResults')}</Text>
+              </Button>
+              {count ? (
+                <Button
+                  variant="ghost"
+                  onPress={() => {
+                    setLedgerId(undefined);
+                    setArea(undefined);
+                  }}
+                >
+                  <Text className="text-primary">
+                    {t('clearFilters', { count })}
+                  </Text>
+                </Button>
+              ) : null}
+            </View>
+          </SafeAreaView>
+        </View>
+      </SafeAreaProvider>
     </Modal>
   );
 }

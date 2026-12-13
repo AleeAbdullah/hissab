@@ -1,5 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
+import { X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
@@ -8,6 +10,7 @@ import { ChoiceChips } from '@/components/choice-chips';
 import { ErrorMessage, Field, SectionLabel } from '@/components/ui';
 import { Button } from '@/components/ui/button';
 import { useDialog } from '@/components/ui/dialog';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import {
   createReport,
@@ -52,6 +55,7 @@ export function ReportForm({
       sending.current = false;
     }
   });
+  usePreventRemove(send.isPending, () => {});
   const submit = () => {
     if (!reason || sending.current || send.isSuccess) return;
     sending.current = true;
@@ -60,6 +64,22 @@ export function ReportForm({
 
   return (
     <View className="gap-4">
+      <Stack.Screen
+        options={{
+          gestureEnabled: !send.isPending,
+          headerRight: () => (
+            <Button
+              className="w-12 px-0"
+              variant="ghost"
+              disabled={send.isPending}
+              accessibilityLabel={t('common:cancel')}
+              onPress={() => router.back()}
+            >
+              <Icon as={X} size={22} />
+            </Button>
+          )
+        }}
+      />
       <Text
         selectable
         className="text-[15px] leading-[22px] text-muted-foreground"

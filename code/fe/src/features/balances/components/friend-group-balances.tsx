@@ -1,16 +1,18 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { UsersRound } from 'lucide-react-native';
+import { ChevronRight, UsersRound } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import type { DisplayCurrency } from '@/api/contracts';
 import { IconTile, ListRow, SectionLabel } from '@/components/ui';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { ledgerBalancesQuery } from '@/features/balances/api';
 import { simplifyLedgerBalances } from '@/features/balances/simplify';
 import { groupsQuery } from '@/features/groups/api';
 import { isolate } from '@/i18n';
 import { formatMinorAmount } from '@/lib/money';
+import { cn } from '@/lib/utils';
 
 // A friend page only shows the direct ledger, so list the suggested payments
 // between the two of you in each active group you share.
@@ -63,12 +65,20 @@ export function FriendGroupBalances({
               : t('paysYou', { name: isolate(friendName) })
           }
           trailing={
-            <Text
-              selectable
-              className="text-base font-semibold tabular-nums leading-[22px]"
-            >
-              {formatMinorAmount(payment.amountMinor, displayCurrency)}
-            </Text>
+            <View className="shrink flex-row items-center gap-2">
+              <Text
+                selectable
+                className={cn(
+                  'shrink text-base font-semibold tabular-nums leading-[22px]',
+                  payment.fromUserId === viewerId
+                    ? 'text-destructive'
+                    : 'text-positive'
+                )}
+              >
+                {formatMinorAmount(payment.amountMinor, displayCurrency)}
+              </Text>
+              <Icon as={ChevronRight} size={18} className="text-primary" />
+            </View>
           }
         />
       ))}

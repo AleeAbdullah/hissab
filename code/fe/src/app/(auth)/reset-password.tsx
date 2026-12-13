@@ -1,8 +1,14 @@
 import { useMutation } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, type TextInput } from 'react-native';
+import {
+  ActivityIndicator,
+  type TextInput,
+  useColorScheme,
+  View
+} from 'react-native';
 
 import { ErrorMessage, Field, Notice, Screen } from '@/components/ui';
 import { Button } from '@/components/ui/button';
@@ -16,6 +22,7 @@ import {
 
 export default function ResetPasswordScreen() {
   const { t } = useTranslation(['auth', 'common']);
+  const dark = useColorScheme() === 'dark';
   const { token = '' } = useLocalSearchParams<{ token?: string }>();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -28,6 +35,47 @@ export default function ResetPasswordScreen() {
     token.length >= 32 &&
     password.length >= MIN_PASSWORD_LENGTH &&
     password === confirm;
+
+  if (typeof token !== 'string' || token.length < 32)
+    return (
+      <Screen>
+        <View className="flex-grow items-center justify-center gap-4">
+          <Image
+            source={
+              dark
+                ? require('@/assets/images/welcome/mail-dark.png')
+                : require('@/assets/images/welcome/mail.png')
+            }
+            style={{ width: 144, height: 101 }}
+            contentFit="contain"
+            accessible={false}
+          />
+          <Text
+            selectable
+            accessibilityRole="header"
+            className="text-center text-[32px] font-semibold leading-[38px]"
+          >
+            {t('resetLinkMissing')}
+          </Text>
+          <Text
+            selectable
+            className="text-center text-base text-muted-foreground"
+          >
+            {t('openThisScreenFromTheLinkInYourEmail')}
+          </Text>
+          <Link href="/forgot-password" replace asChild>
+            <Button role="link" className="mt-2 self-stretch">
+              <Text>{t('requestANewLink')}</Text>
+            </Button>
+          </Link>
+          <Link href="/sign-in" replace asChild>
+            <Button role="link" variant="link">
+              <Text>{t('backToSignIn')}</Text>
+            </Button>
+          </Link>
+        </View>
+      </Screen>
+    );
 
   if (mutation.isSuccess) {
     return (
@@ -52,31 +100,33 @@ export default function ResetPasswordScreen() {
   return (
     <Screen
       footer={
-        <Button
-          disabled={!valid || mutation.isPending}
-          accessibilityState={{
-            disabled: !valid || mutation.isPending,
-            busy: mutation.isPending
-          }}
-          onPress={submit}
-        >
-          {mutation.isPending ? (
-            <ActivityIndicator className="text-primary-foreground" />
-          ) : (
-            <Text>{t('saveNewPassword')}</Text>
-          )}
-        </Button>
+        <View className="gap-1">
+          <Button
+            disabled={!valid || mutation.isPending}
+            accessibilityState={{
+              disabled: !valid || mutation.isPending,
+              busy: mutation.isPending
+            }}
+            onPress={submit}
+          >
+            {mutation.isPending ? (
+              <ActivityIndicator className="text-primary-foreground" />
+            ) : (
+              <Text>{t('saveNewPassword')}</Text>
+            )}
+          </Button>
+          <Link href="/sign-in" replace asChild>
+            <Button role="link" variant="link" size="compact">
+              <Text>{t('backToSignIn')}</Text>
+            </Button>
+          </Link>
+        </View>
       }
     >
       <AuthPageHeader
         title={t('setNewPassword')}
         description={t('youllNeedToSignInAgainOnEveryDevice')}
       />
-      {!token ? (
-        <Notice error title={t('resetLinkMissing')}>
-          {t('openThisScreenFromTheLinkInYourEmail')}
-        </Notice>
-      ) : null}
       {mutation.error ? <ErrorMessage error={mutation.error} /> : null}
       <Field
         label={t('newPassword')}
@@ -104,12 +154,13 @@ export default function ResetPasswordScreen() {
         onChangeText={setConfirm}
         error={mismatch ? t('thePasswordsDontMatch') : undefined}
       />
-      {!token ? (
-        <Link href="/forgot-password" asChild>
-          <Button variant="outline" role="link">
-            <Text>{t('requestANewLink')}</Text>
-          </Button>
-        </Link>
+      {valid ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          className="text-[15px] text-positive"
+        >
+          {t('passwordsMatch')}
+        </Text>
       ) : null}
     </Screen>
   );

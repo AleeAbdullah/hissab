@@ -189,6 +189,10 @@ const modules = {
   },
   'react/jsx-runtime': { jsx, jsxs: jsx },
   'react-native': { View: 'View' },
+  'lucide-react-native': { Check: 'Check' },
+  '@/components/ui': { Card: 'Card' },
+  '@/components/ui/button': { Button: 'Button' },
+  '@/components/ui/icon': { Icon: 'Icon' },
   'react-i18next': {
     useTranslation: () => ({ t: (key) => key, i18n: { language: 'en' } })
   },
@@ -220,6 +224,7 @@ const modules = {
     }
   },
   '@/i18n': {
+    isolate: (value) => value,
     activeLocale: () => 'en',
     setLocale: () =>
       new Promise((resolve) => {
@@ -233,16 +238,6 @@ const modules = {
   '@/i18n/locale': mapping,
   '@/components/ui/dialog': { useDialog: () => () => {} },
   '@/components/ui/text': { Text: 'Text' },
-  '@/components/ui/select': Object.fromEntries(
-    [
-      'Select',
-      'SelectContent',
-      'SelectGroup',
-      'SelectItem',
-      'SelectTrigger',
-      'SelectValue'
-    ].map((key) => [key, key])
-  ),
   '@/features/account/api': {
     profileQuery: { queryKey: ['profile'] },
     updateProfile: async () => profile
@@ -273,26 +268,34 @@ const modules = {
             prompts.push(args)
       },
       '@/i18n': {
+        isolate: (value) => value,
         activeLocale: () => 'en',
         setLocale: async (locale) => applied.push(locale)
       }
     }
   );
-  const select = (savedLocale) =>
-    LocalePicker({ savedLocale });
-  const remote = select('fr');
-  assert.equal(remote.props.value.value, 'fr');
-  remote.props.onValueChange({ value: 'en' });
+  const saved = [];
+  const select = (savedLocale, locale) =>
+    LocalePicker({
+      savedLocale,
+      onSaved: (at) => saved.push(at)
+    }).props.children.find(
+      (row) => row.props.accessibilityLabel === mapping.languageNames[locale]
+    ).props;
+  assert.equal(select('fr', 'fr').accessibilityState.checked, true);
+  assert.equal(select('fr', 'en').accessibilityState.checked, false);
+  select('fr', 'en').onPress();
   await flush();
   assert.equal(updates, 1);
   assert.equal(applied[0], 'en');
-  select('en').props.onValueChange({ value: 'en' });
+  assert.equal(saved.length, 1);
+  select('en', 'en').onPress();
   assert.equal(updates, 1);
-  select('ar').props.onValueChange({ value: 'fr' });
+  select('ar', 'fr').onPress();
   await flush();
   assert.equal(prompts.length, 0);
   assert.equal(updates, 2);
-  select('ar').props.onValueChange({ value: 'ar' });
+  select('ar', 'ar').onPress();
   assert.equal(prompts.length, 1);
   assert.equal(updates, 2);
 }
@@ -317,7 +320,11 @@ await race(() => {
     'features/account/components/locale-picker.tsx',
     modules
   );
-  LocalePicker({}).props.onValueChange({ value: 'es' });
+  const choices = LocalePicker({ onSaved: () => {} }).props.children;
+  assert.equal(choices.length, mapping.locales.length);
+  choices
+    .find((row) => row.props.accessibilityLabel === mapping.languageNames.es)
+    .props.onPress();
 });
 await race(() => {
   const { SessionProvider } = load('features/auth/session.tsx', modules);
@@ -403,6 +410,7 @@ const { LocalePicker: DelayedPicker } = load(
       }
     },
     '@/i18n': {
+      isolate: (value) => value,
       activeLocale: () => 'en',
       setLocale: async () => {
         appliedLanguages++;
@@ -410,7 +418,13 @@ const { LocalePicker: DelayedPicker } = load(
     }
   }
 );
-DelayedPicker({}).props.onValueChange({ value: 'es' });
+DelayedPicker({
+  onSaved: () => assert.fail('No saved feedback after signing out')
+})
+  .props.children.find(
+    (row) => row.props.accessibilityLabel === mapping.languageNames.es
+  )
+  .props.onPress();
 await flush();
 tokens = {
   ...rotated,

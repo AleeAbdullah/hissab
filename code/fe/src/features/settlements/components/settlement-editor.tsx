@@ -1,3 +1,9 @@
+import {
+  ArrowLeftRight,
+  ChevronDown,
+  ChevronRight,
+  TriangleAlert
+} from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View, ScrollView, TextInput } from 'react-native';
@@ -11,9 +17,10 @@ import type { CreateSettlementDto } from '@/api/generated/types.gen';
 import { AmountField } from '@/components/amount-field';
 import { ChoiceChips } from '@/components/choice-chips';
 import { DateField } from '@/components/date-field';
-import { ErrorMessage, Row, Screen, SectionLabel } from '@/components/ui';
+import { Card, ErrorMessage, Row, Screen, SectionLabel } from '@/components/ui';
 import { Button } from '@/components/ui/button';
 import { useDialog } from '@/components/ui/dialog';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { simplifyLedgerBalances } from '@/features/balances/simplify';
 import type { LedgerDraftMember } from '@/features/ledger/draft';
@@ -62,7 +69,7 @@ export function SettlementEditor({
   ledgerName?: string;
   error?: unknown;
 }) {
-  const { t } = useTranslation(['settlements', 'common']);
+  const { t } = useTranslation(['settlements', 'common', 'home']);
   const dialog = useDialog();
   const initial = settlement
     ? settlementInitialValues(settlement)
@@ -84,6 +91,7 @@ export function SettlementEditor({
       (!initialPayment.fromUserId || !initialPayment.toUserId)
     )
   );
+  const [choosing, setChoosing] = useState<'payer' | 'recipient' | null>(null);
   const [validation, setValidation] = useState<string | null>(null);
   const submitting = useRef(false);
   const scroll = useRef<ScrollView>(null);
@@ -93,12 +101,26 @@ export function SettlementEditor({
   }, [saving, error]);
   useEffect(() => {
     if (picking) return;
+    const changedDate = occurredDate !== todayDate();
     const hasContent =
-      Boolean(amount || fromUserId || toUserId) || occurredDate !== todayDate();
+      changedDate ||
+      (Boolean(amount || fromUserId || toUserId) &&
+        (!initialPayment ||
+          amount !== initialPayment.amount ||
+          fromUserId !== initialPayment.fromUserId ||
+          toUserId !== initialPayment.toUserId));
     onDraftChange?.(
       hasContent ? { amount, fromUserId, toUserId, occurredDate } : null
     );
-  }, [amount, fromUserId, toUserId, occurredDate, onDraftChange, picking]);
+  }, [
+    amount,
+    fromUserId,
+    toUserId,
+    occurredDate,
+    initialPayment,
+    onDraftChange,
+    picking
+  ]);
   const body = buildSettlementBody({
     amount,
     fromUserId,
@@ -120,6 +142,15 @@ export function SettlementEditor({
             )
           )
         });
+  const warningCopy = preview?.wrongDirection
+    ? t('directionWarning')
+    : preview && preview.excess > 0n
+      ? t('creditWarning', {
+          amount: isolate(
+            formatMinorAmount(preview.excess.toString(), displayCurrency)
+          )
+        })
+      : '';
   const save = () => {
     if (saving || submitting.current) return;
     if ('error' in body) {
@@ -132,6 +163,15 @@ export function SettlementEditor({
         amountInput.current?.focus();
       return;
     }
+    if (
+      savedDraft &&
+      (!members.some((member) => member.userId === body.body.fromUserId) ||
+        !members.some((member) => member.userId === body.body.toUserId))
+    ) {
+      setValidation(t('choosePeople'));
+      scroll.current?.scrollTo({ y: 0, animated: false });
+      return;
+    }
     if (!preview) {
       setValidation(t('needBalances'));
       return;
@@ -142,6 +182,9 @@ export function SettlementEditor({
     const to =
       members.find((member) => member.userId === body.body.toUserId)
         ?.displayName ?? t('recipient');
+    const amountLabel = isolate(
+      formatMinorAmount(body.body.amountMinor, displayCurrency)
+    );
     const warning = preview.excess > 0n || preview.wrongDirection;
     const effect = t('effect', {
       from: isolate(from),
@@ -151,28 +194,26 @@ export function SettlementEditor({
       toBefore: balanceText(preview.toBefore),
       toAfter: balanceText(preview.toAfter)
     });
-    const warningCopy = preview.wrongDirection
-      ? t('directionWarning')
-      : t('creditWarning', {
-          amount: isolate(
-            formatMinorAmount(preview.excess.toString(), displayCurrency)
-          )
-        });
     setValidation(null);
     dialog(
       warning
         ? preview.wrongDirection
           ? t('checkDirection')
           : t('createsCredit')
-        : settlement
-          ? t('saveQuestion')
-          : t('recordQuestion'),
+        : t(settlement ? 'saveQuestion' : 'recordQuestion', {
+            amount: amountLabel
+          }),
       t(warning ? 'warningConfirmation' : 'confirmation', {
-        from: isolate(from),
-        to: isolate(to),
-        amount: isolate(
-          formatMinorAmount(body.body.amountMinor, displayCurrency)
+        payment: t(
+          body.body.fromUserId === currentUserId
+            ? 'home:paidByYou'
+            : body.body.toUserId === currentUserId
+              ? 'home:paidToYou'
+              : 'home:paidPerson',
+          { from: isolate(from), to: isolate(to) }
         ),
+        amount: amountLabel,
+        ledger: isolate(ledgerName ?? t('sharedLedger')),
         date: isolate(formatDate(occurredDate)),
         effect,
         warning: warningCopy
@@ -220,11 +261,16 @@ export function SettlementEditor({
         <Text accessibilityRole="header" className="text-2xl font-semibold">
           {t('whichBalance')}
         </Text>
-        <Text selectable>{ledgerName ?? t('sharedLedger')}</Text>
-        <SectionLabel>{t('suggested')}</SectionLabel>
-        <Text selectable className="text-muted-foreground">
+        <Text
+          selectable
+          className="text-[15px] leading-[22px] text-muted-foreground"
+        >
           {t('suggestedHint')}
         </Text>
+        <Text selectable className="text-base font-semibold">
+          {ledgerName ?? t('sharedLedger')}
+        </Text>
+        <SectionLabel>{t('suggested')}</SectionLabel>
         {error ? <ErrorMessage error={error} /> : null}
         {!balances ? (
           <Text>{t('loadingBalances')}</Text>
@@ -235,29 +281,38 @@ export function SettlementEditor({
           />
         ) : candidates.length ? (
           candidates.map((payment) => (
-            <Row
-              key={`${payment.fromUserId}:${payment.toUserId}`}
-              title={t(
-                payment.fromUserId === currentUserId ? 'youPay' : 'paysYou',
-                {
-                  name: isolate(
-                    payment.fromUserId === currentUserId
-                      ? payment.toDisplayName
-                      : payment.fromDisplayName
-                  ),
-                  amount: isolate(
-                    formatMinorAmount(payment.amountMinor, displayCurrency)
-                  )
-                }
-              )}
-              onPress={() => {
-                setFromUserId(payment.fromUserId);
-                setToUserId(payment.toUserId);
-                setAmount(minorToInput(payment.amountMinor));
-                setOccurredDate(todayDate());
-                setPicking(false);
-              }}
-            />
+            <Card key={`${payment.fromUserId}:${payment.toUserId}`}>
+              <Button
+                variant="ghost"
+                className="h-auto gap-3 p-4"
+                onPress={() => {
+                  setFromUserId(payment.fromUserId);
+                  setToUserId(payment.toUserId);
+                  setAmount(minorToInput(payment.amountMinor));
+                  setOccurredDate(todayDate());
+                  setPicking(false);
+                }}
+              >
+                <View className="min-w-0 flex-1 gap-2">
+                  <Text className="text-base font-semibold">
+                    {payment.fromUserId === currentUserId
+                      ? t('home:paidByYou', {
+                          to: isolate(payment.toDisplayName)
+                        })
+                      : t('home:paidToYou', {
+                          from: isolate(payment.fromDisplayName)
+                        })}
+                  </Text>
+                  <Text className="text-[28px] font-semibold tabular-nums leading-[34px]">
+                    {formatMinorAmount(payment.amountMinor, displayCurrency)}
+                  </Text>
+                  <Text className="text-[15px] font-normal text-primary">
+                    {t('editIfNeeded')}
+                  </Text>
+                </View>
+                <Icon as={ChevronRight} size={20} className="text-primary" />
+              </Button>
+            </Card>
           ))
         ) : (
           <Text selectable>{t('noSuggestions')}</Text>
@@ -278,6 +333,12 @@ export function SettlementEditor({
         >
           <Text>{t('differentPayment')}</Text>
         </Button>
+        <Text
+          selectable
+          className="text-[15px] leading-[22px] text-muted-foreground"
+        >
+          {t('canRecord')}
+        </Text>
       </Screen>
     );
   return (
@@ -286,6 +347,17 @@ export function SettlementEditor({
       footer={
         <View className="gap-2">
           {error ? <ErrorMessage error={error} /> : null}
+          {warningCopy ? (
+            <View className="flex-row items-center gap-2 rounded-xl bg-warning-muted p-3">
+              <Icon as={TriangleAlert} size={20} className="text-warning" />
+              <Text
+                accessibilityLiveRegion="polite"
+                className="flex-1 text-[15px] leading-5"
+              >
+                {warningCopy}
+              </Text>
+            </View>
+          ) : null}
           <Button
             disabled={saving || members.length < 2 || !balances}
             accessibilityState={{
@@ -305,9 +377,26 @@ export function SettlementEditor({
         </View>
       }
     >
-      <Text selectable className="text-[15px] text-muted-foreground">
-        {ledgerName ?? t('sharedLedger')}
-      </Text>
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <Text selectable className="text-[15px] font-semibold">
+          {ledgerName ?? t('sharedLedger')}
+        </Text>
+        <Button
+          variant="link"
+          size="compact"
+          disabled={saving || !fromUserId || !toUserId}
+          className="px-0"
+          onPress={() => {
+            setFromUserId(toUserId);
+            setToUserId(fromUserId);
+            setChoosing(null);
+            setValidation(null);
+          }}
+        >
+          <Icon as={ArrowLeftRight} size={18} className="text-primary" />
+          <Text>{t('swapPeople')}</Text>
+        </Button>
+      </View>
       {savedDraft && !initialPayment && !settlement ? (
         <Text selectable className="text-muted-foreground">
           {t('restored')}
@@ -323,55 +412,86 @@ export function SettlementEditor({
           {validation}
         </Text>
       ) : null}
+      <Card>
+        {(['payer', 'recipient'] as const).map((role) => {
+          const payer = role === 'payer';
+          const selected = payer ? fromUserId : toUserId;
+          const person = members.find((member) => member.userId === selected);
+          return (
+            <View key={role}>
+              <Row
+                title={t(payer ? 'paidBy' : 'receivedBy')}
+                detail={
+                  person
+                    ? person.userId === currentUserId
+                      ? t('you')
+                      : person.displayName
+                    : t(role)
+                }
+                disabled={saving}
+                onPress={() => setChoosing(choosing === role ? null : role)}
+                trailing={
+                  <Icon
+                    as={choosing === role ? ChevronDown : ChevronRight}
+                    size={18}
+                    className="text-primary"
+                  />
+                }
+              />
+              {choosing === role ? (
+                <View className="p-3">
+                  <ChoiceChips
+                    choices={members
+                      .filter((member) => payer || member.userId !== fromUserId)
+                      .map((member) => ({
+                        label: member.displayName,
+                        value: member.userId
+                      }))}
+                    value={selected}
+                    onChange={(id) => {
+                      if (saving) return;
+                      if (payer) {
+                        setFromUserId(id);
+                        if (id === toUserId) setToUserId('');
+                      } else setToUserId(id);
+                      setChoosing(null);
+                      setValidation(null);
+                    }}
+                  />
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+      </Card>
       <AmountField
+        label={t('amountOutside')}
         inputRef={amountInput}
         autoFocus
         displayCurrency={displayCurrency}
         value={amount}
-        onChangeText={setAmount}
+        onChangeText={(value) => {
+          setAmount(value);
+          setValidation(null);
+        }}
         editable={!saving}
       />
-      <DateField
-        allowFuture
-        disabled={saving}
-        value={occurredDate}
-        onChange={(value) => {
-          if (!saving) setOccurredDate(value);
-        }}
-      />
-      <View pointerEvents={saving ? 'none' : 'auto'} className="gap-3">
-        <SectionLabel>{t('paidBy')}</SectionLabel>
-        <ChoiceChips
-          choices={members.map((member) => ({
-            label: member.displayName,
-            value: member.userId
-          }))}
-          value={fromUserId}
+      <Card>
+        <DateField
+          allowFuture
+          disabled={saving}
+          value={occurredDate}
           onChange={(value) => {
-            if (saving) return;
-            setFromUserId(value);
-            if (value === toUserId) setToUserId('');
+            if (!saving) setOccurredDate(value);
           }}
         />
-        <SectionLabel>{t('receivedBy')}</SectionLabel>
-        <ChoiceChips
-          // The payer can't also receive, so they're left out of this row.
-          choices={members
-            .filter((member) => member.userId !== fromUserId)
-            .map((member) => ({
-              label: member.displayName,
-              value: member.userId
-            }))}
-          value={toUserId}
-          onChange={(value) => {
-            if (!saving) setToUserId(value);
-          }}
-        />
-      </View>
+      </Card>
       {members.length < 2 ? <Text selectable>{t('twoMembers')}</Text> : null}
       {preview ? (
         <View className="gap-2">
-          <SectionLabel>{t('afterPayment')}</SectionLabel>
+          <SectionLabel>
+            {t(settlement ? 'afterChanges' : 'afterPayment')}
+          </SectionLabel>
           {[
             {
               id: fromUserId,

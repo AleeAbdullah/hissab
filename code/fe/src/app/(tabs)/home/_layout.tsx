@@ -1,12 +1,15 @@
+import { Image } from 'expo-image';
 import { Stack } from 'expo-router/stack';
 import { useTranslation } from 'react-i18next';
-import { Platform } from 'react-native';
+import { useColorScheme, View } from 'react-native';
 
+import { Text } from '@/components/ui/text';
 import { InboxButton } from '@/features/account/components/inbox-button';
-import { nativeLargeTitle } from '@/i18n';
+import { LARGE_TEXT_SCALE } from '@/lib/text-scale';
 
 export default function HomeLayout() {
   const { t } = useTranslation(['home', 'common']);
+  const dark = useColorScheme() === 'dark';
   return (
     <Stack
       screenOptions={{
@@ -19,18 +22,28 @@ export default function HomeLayout() {
         options={{
           title: t('tallyStick'),
           headerRight: () => <InboxButton />,
-          headerLargeTitle: Platform.OS === 'ios' && nativeLargeTitle,
-          headerTitleAlign: 'left',
-          headerTitleStyle: {
-            fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-            fontWeight: '400',
-            fontSize: Platform.OS === 'ios' ? 20 : 24
-          },
-          headerLargeTitleStyle: {
-            fontFamily: 'Georgia',
-            fontWeight: '400',
-            fontSize: 32
-          }
+          headerTitleAlign: 'center',
+          headerTitle: () => (
+            <View className="flex-row items-center gap-2">
+              <Image
+                source={
+                  dark
+                    ? require('@/assets/images/icons/icon-light.png')
+                    : require('@/assets/images/icons/icon-dark.png')
+                }
+                contentFit="contain"
+                accessible={false}
+                style={{ width: 28, height: 28 }}
+              />
+              <Text
+                accessibilityRole="header"
+                maxFontSizeMultiplier={LARGE_TEXT_SCALE}
+                className="font-serif text-2xl"
+              >
+                {t('tallyStick')}
+              </Text>
+            </View>
+          )
         }}
       />
       <Stack.Screen

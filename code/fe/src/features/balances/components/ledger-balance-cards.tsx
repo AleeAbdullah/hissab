@@ -49,7 +49,10 @@ export function LedgerBalanceCards({
             }
           >
             {canRemind && own > 0n && !you && BigInt(member.netMinor) < 0n ? (
-              <View className="items-start pt-1">
+              <View className="items-start gap-1 pt-1">
+                <Text className="text-[13px] leading-[18px] text-muted-foreground">
+                  {t('oncePerDay')}
+                </Text>
                 <BalanceReminder
                   ledgerId={balances.ledgerId}
                   ledgerName={ledgerName}

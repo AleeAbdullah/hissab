@@ -1,14 +1,13 @@
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
+import { Link } from 'expo-router';
 import {
-  ChartColumn,
-  ChartLine,
-  ChartPie,
+  Clock,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -17,7 +16,6 @@ import {
   AmountText,
   Card,
   ErrorMessage,
-  IconTile,
   ListRow,
   Row,
   SectionLabel,
@@ -30,13 +28,15 @@ import {
   personalCategoriesQuery,
   personalReportQuery
 } from '@/features/personal/api';
-import { CATEGORY_ICONS } from '@/features/personal/components/category-picker';
 import { IncludeSharedSwitch } from '@/features/personal/components/include-shared-switch';
 import {
   SpendingChart,
   SpendingPlotFrame
 } from '@/features/personal/components/spending-chart';
-import { SpendingDonut } from '@/features/personal/components/spending-donut';
+import {
+  CategorySwatch,
+  SpendingDonut
+} from '@/features/personal/components/spending-donut';
 import { periodLabel } from '@/features/personal/form';
 import {
   SPENDING_PERIOD_NAMES,
@@ -50,6 +50,7 @@ import {
 } from '@/features/personal/spending';
 import { isolate } from '@/i18n';
 import { categoryName } from '@/i18n/categories';
+import { formatDate, formatTime, todayDate, shiftDate } from '@/lib/dates';
 import { formatMinorAmount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
@@ -60,33 +61,58 @@ export function SpendingDetails({
 }) {
   const { t } = useTranslation(['personal', 'common']);
   const [period, setPeriod] = useState<SpendingPeriod>('1M');
-  const [graph, setGraph] = useState<'line' | 'bar' | 'donut'>('line');
+  const [graph, setGraph] = useState<'line' | 'bar' | 'donut'>('donut');
   const [showAmounts, setShowAmounts] = useState(false);
   const [includeShared, setIncludeShared] = useState(true);
   const [monthOffset, setMonthOffset] = useState(0);
-  const range = spendingRange(period, undefined, monthOffset);
+  const [anchor, setAnchor] = useState(Date.now);
+  const [now, setNow] = useState(Date.now);
+  // Keep an open report on its selected dates until the reader refreshes.
+  const range = spendingRange(period, new Date(anchor), monthOffset);
+  const nextDay = spendingRange('1M', new Date(now)).to;
+  useEffect(() => {
+    const nextMidnight = new Date(now);
+    nextMidnight.setHours(24, 0, 0, 0);
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.max(
+        0,
+        Math.min(Date.parse(nextDay), nextMidnight.getTime()) - Date.now()
+      ) + 50
+    );
+    return () => clearTimeout(timer);
+  }, [nextDay, now]);
+
   const filters = {
     ...range,
     includeShared: includeShared ? ('true' as const) : ('false' as const),
-    type: 'EXPENSE' as const,
     bucket: spendingBucket(period)
   };
   const report = useQuery({
     ...personalReportQuery(filters),
     placeholderData: keepPreviousData
   });
-  // While the next period loads, keep drawing the previous one so the dimmed
-  // placeholder data is never read against the wrong range or bucket.
-  const [shown, setShown] = useState({ period, monthOffset });
-  if (
-    !report.isPlaceholderData &&
-    (shown.period !== period || shown.monthOffset !== monthOffset)
-  )
-    setShown({ period, monthOffset });
-  const shownPeriod = shown.period;
-  const shownRange = spendingRange(shownPeriod, undefined, shown.monthOffset);
-  const shownBucket = spendingBucket(shownPeriod);
+  // Only placeholder data belongs to the previous range. A cached response
+  // can already have daily buckets on the first render after a monthly view.
   const refreshing = report.isPlaceholderData;
+  const [previous, setPrevious] = useState(filters);
+  if (
+    !refreshing &&
+    (previous.from !== filters.from ||
+      previous.to !== filters.to ||
+      previous.bucket !== filters.bucket ||
+      previous.includeShared !== filters.includeShared)
+  )
+    setPrevious(filters);
+  const shown = refreshing ? previous : filters;
+  const shownBucket = shown.bucket;
+  const end = shiftDate(shown.to.slice(0, 10), -1);
+  const nextDate = shiftDate(nextDay.slice(0, 10), -1);
+  const stale = end < nextDate;
+  const today = todayDate();
+  const rangeLabel = t('utcPeriod', {
+    range: isolate(spendingRangeLabel(shown))
+  });
   const hasSpending = Boolean(
     report.data && BigInt(report.data.expenseMinor) > 0n
   );
@@ -97,7 +123,11 @@ export function SpendingDetails({
   const categoryReports = useQueries({
     // Nine fixed categories. Use a grouped endpoint if the category list grows.
     queries: expenseCategories.map((category) => ({
-      ...personalReportQuery({ ...filters, categoryCode: category.code }),
+      ...personalReportQuery({
+        ...filters,
+        type: 'EXPENSE',
+        categoryCode: category.code
+      }),
       enabled: hasSpending && !refreshing
     }))
   });
@@ -118,44 +148,58 @@ export function SpendingDetails({
     );
   const categoriesLoading =
     categories.isLoading || categoryReports.some((result) => result.isPending);
+  const showDonut =
+    graph === 'donut' &&
+    hasSpending &&
+    !categoryError &&
+    !report.error &&
+    !refreshing;
 
   return (
     <>
-      <View className={cn('gap-1', refreshing && 'opacity-50')}>
-        <Text className="text-base text-muted-foreground">{t('spent')}</Text>
-        {report.data ? (
-          <AmountText className="text-[32px] font-semibold leading-[38px]">
-            {formatMinorAmount(report.data.expenseMinor, displayCurrency)}
-          </AmountText>
-        ) : (
-          <Text
-            accessibilityLabel={t('spendingAmountIsLoading')}
-            className="text-[32px] font-semibold leading-[38px] text-muted-foreground"
-          >
-            {t('loadingPlaceholder')}
-          </Text>
-        )}
-        {period === '1M' ? (
-          <View className="-ms-3 flex-row items-center">
+      <View className="gap-1">
+        <SegmentedControl
+          compact
+          options={SPENDING_PERIODS.map((value) => ({
+            value,
+            label: t(
+              (
+                {
+                  '1W': 'weekShort',
+                  '1M': 'monthShort',
+                  '6M': 'halfYearShort',
+                  '1Y': 'yearShort'
+                } as const
+              )[value]
+            ),
+            accessibilityLabel: SPENDING_PERIOD_NAMES[value]
+          }))}
+          value={period}
+          onChange={(value) => {
+            setAnchor(Date.now());
+            setNow(Date.now());
+            setPeriod(value);
+            setMonthOffset(0);
+          }}
+        />
+        <View className="min-h-12 flex-row items-center justify-center gap-1">
+          {period === '1M' ? (
             <Button
               variant="ghost"
-              className="w-11 px-0"
+              className="w-12 px-0"
               accessibilityLabel={t('previousMonth')}
               onPress={() => setMonthOffset(monthOffset - 1)}
             >
               <Icon as={ChevronLeft} size={20} className="text-primary" />
             </Button>
-            <Text className="text-[15px] leading-[22px] text-muted-foreground">
-              {shown.monthOffset
-                ? spendingRangeLabel(shownRange)
-                : t('periodRange', {
-                    period: SPENDING_PERIOD_NAMES[shownPeriod],
-                    range: isolate(spendingRangeLabel(shownRange))
-                  })}
-            </Text>
+          ) : null}
+          <Text className="flex-1 text-center text-[15px] font-semibold leading-[22px]">
+            {rangeLabel}
+          </Text>
+          {period === '1M' ? (
             <Button
               variant="ghost"
-              className="w-11 px-0"
+              className="w-12 px-0"
               accessibilityLabel={t('nextMonth')}
               disabled={monthOffset === 0}
               onPress={() => setMonthOffset(monthOffset + 1)}
@@ -168,56 +212,119 @@ export function SpendingDetails({
                 }
               />
             </Button>
-          </View>
-        ) : (
-          <Text className="text-[15px] leading-[22px] text-muted-foreground">
-            {t('periodRange', {
-              period: SPENDING_PERIOD_NAMES[shownPeriod],
-              range: isolate(spendingRangeLabel(shownRange))
-            })}
-          </Text>
-        )}
+          ) : null}
+        </View>
       </View>
-      <IncludeSharedSwitch
-        value={includeShared}
-        onValueChange={setIncludeShared}
-      />
-      <Card className="gap-3 p-4">
-        <View className="flex-row items-center justify-between gap-3">
-          <View className="min-w-0 flex-1 flex-row items-center gap-2">
-            <Text className="shrink text-[15px] leading-[22px] text-muted-foreground">
-              {graph === 'donut'
-                ? t('byCategory')
-                : spendingSeriesName(graph, shownBucket)}
+      {!refreshing && monthOffset === 0 && (stale || today > end) ? (
+        <View className="flex-row gap-3 rounded-xl bg-accent p-4">
+          <Icon as={Clock} size={20} className="mt-0.5 text-primary" />
+          <View className="flex-1 gap-1">
+            <Text className="font-semibold">
+              {stale
+                ? t('newReportingDay')
+                : t('phoneDate', { date: isolate(formatDate(today, false)) })}
             </Text>
-            {refreshing ? (
-              <ActivityIndicator
-                accessibilityLabel={t('refreshingSpending')}
-                className="text-primary"
-              />
+            <Text className="text-[15px] leading-[22px] text-muted-foreground">
+              {stale
+                ? t('refreshPeriod', {
+                    date: isolate(formatDate(end, false)),
+                    nextDate: isolate(formatDate(nextDate, false))
+                  })
+                : t('reportEnds', {
+                    date: isolate(formatDate(end, false)),
+                    time: isolate(formatTime(shown.to, true))
+                  })}
+            </Text>
+            {stale ? (
+              <Button
+                size="compact"
+                variant="outline"
+                className="mt-1 self-start"
+                onPress={() => setAnchor(Date.now())}
+              >
+                <Text>{t('refreshReport')}</Text>
+              </Button>
             ) : null}
           </View>
-          <SegmentedControl
-            compact
-            value={graph}
-            onChange={setGraph}
-            options={[
-              {
-                value: 'line',
-                icon: ChartLine,
-                label: t('cumulativeLineGraph')
-              },
-              {
-                value: 'bar',
-                icon: ChartColumn,
-                label: t('barGraph', {
-                  series: spendingSeriesName('bar', shownBucket)
-                })
-              },
-              { value: 'donut', icon: ChartPie, label: t('categoryDonutGraph') }
-            ]}
-          />
         </View>
+      ) : null}
+      {hasSpending && !report.error ? (
+        <SegmentedControl
+          compact
+          value={graph}
+          onChange={setGraph}
+          options={[
+            {
+              value: 'donut',
+              label: t('categoryGraph'),
+              accessibilityLabel: t('categoryDonutGraph')
+            },
+            {
+              value: 'bar',
+              label: spendingSeriesName('bar', shownBucket),
+              accessibilityLabel: t('barGraph', {
+                series: spendingSeriesName('bar', shownBucket)
+              })
+            },
+            {
+              value: 'line',
+              label: spendingSeriesName('line', shownBucket),
+              accessibilityLabel: t('cumulativeLineGraph')
+            }
+          ]}
+        />
+      ) : null}
+      <Card
+        className={cn(
+          'gap-3 p-4',
+          showDonut && 'flex-row flex-wrap items-center justify-between'
+        )}
+      >
+        {refreshing ? (
+          <ActivityIndicator
+            accessibilityLabel={t('refreshingSpending')}
+            className="text-primary"
+          />
+        ) : null}
+        {report.data && !report.error && !refreshing ? (
+          <View
+            className={cn(
+              'gap-3',
+              showDonut
+                ? 'shrink'
+                : 'flex-row flex-wrap items-center justify-between border-b border-border pb-3'
+            )}
+          >
+            <View className="min-w-0 shrink gap-1">
+              <Text className="text-base text-muted-foreground">
+                {t('spent')}
+              </Text>
+              <AmountText className="text-[32px] font-semibold leading-[38px]">
+                {formatMinorAmount(report.data.expenseMinor, displayCurrency)}
+              </AmountText>
+            </View>
+            <View
+              className={cn(
+                'min-w-0 shrink gap-1',
+                showDonut
+                  ? 'flex-row flex-wrap items-center gap-x-2'
+                  : 'items-end'
+              )}
+            >
+              <Text className="text-[15px] leading-[22px] text-muted-foreground">
+                {t('income')}
+              </Text>
+              <AmountText
+                className={cn(
+                  'text-lg font-semibold',
+                  BigInt(report.data.incomeMinor) > 0n && 'text-positive'
+                )}
+              >
+                {formatMinorAmount(report.data.incomeMinor, displayCurrency)}
+              </AmountText>
+            </View>
+          </View>
+        ) : null}
         <View className={cn(refreshing && 'opacity-50')}>
           {report.isLoading ? (
             <SpendingPlotFrame>
@@ -237,28 +344,28 @@ export function SpendingDetails({
                 </Button>
               </View>
             </SpendingPlotFrame>
+          ) : !hasSpending ? (
+            <Text className="text-muted-foreground">
+              {t('noSpendingRecordedForThisPeriod')}
+            </Text>
           ) : graph === 'donut' ? (
-            !hasSpending ? (
-              <SpendingDonut categories={[]} />
-            ) : categoryError ? (
-              <SpendingPlotFrame>
-                <ErrorMessage error={categoryError} />
-              </SpendingPlotFrame>
-            ) : categoriesLoading ? (
-              <SpendingPlotFrame>
-                <ActivityIndicator
-                  accessibilityLabel={t('loadingCategoryGraph')}
-                  className="text-primary"
-                />
-              </SpendingPlotFrame>
-            ) : (
-              <SpendingDonut categories={categoryRows} />
-            )
+            showDonut ? (
+              categoriesLoading ? (
+                <View className="size-28 items-center justify-center">
+                  <ActivityIndicator
+                    accessibilityLabel={t('loadingCategoryGraph')}
+                    className="text-primary"
+                  />
+                </View>
+              ) : (
+                <SpendingDonut categories={categoryRows} />
+              )
+            ) : null
           ) : (
             <SpendingChart
               variant={graph}
               buckets={report.data.buckets}
-              range={shownRange}
+              range={shown}
               bucket={shownBucket}
               displayCurrency={displayCurrency}
               emptyLabel={t('noSpendingRecordedForThisPeriod')}
@@ -266,30 +373,20 @@ export function SpendingDetails({
           )}
         </View>
       </Card>
-      <SegmentedControl
-        options={SPENDING_PERIODS.map((value) => ({
-          value,
-          label: t(
-            (
-              {
-                '1W': 'periodWeek',
-                '1M': 'periodMonth',
-                '6M': 'periodSixMonths',
-                '1Y': 'periodYear'
-              } as const
-            )[value]
-          ),
-          accessibilityLabel: SPENDING_PERIOD_NAMES[value]
-        }))}
-        value={period}
-        onChange={(value) => {
-          setPeriod(value);
-          setMonthOffset(0);
-        }}
+      <IncludeSharedSwitch
+        value={includeShared}
+        onValueChange={setIncludeShared}
       />
-      {report.data && !report.error && hasSpending ? (
-        <View className="mt-4 gap-3">
-          <SectionLabel>{t('categories')}</SectionLabel>
+      {report.data && !report.error && !refreshing && !hasSpending ? (
+        <Link href="/personal/transactions" asChild>
+          <Button variant="outline" role="link">
+            <Text>{t('allHistory')}</Text>
+          </Button>
+        </Link>
+      ) : null}
+      {report.data && !report.error && !refreshing && hasSpending ? (
+        <View className="gap-1">
+          <SectionLabel>{t('spendingByCategory')}</SectionLabel>
           {categoryError ? (
             <View className="gap-2">
               <ErrorMessage error={categoryError} />
@@ -331,21 +428,28 @@ export function SpendingDetails({
                       pathname: '/personal/transactions',
                       params: {
                         categoryCode: category.code,
-                        from: shownRange.from.slice(0, 10),
-                        to: lastDay(shownRange.to),
-                        includeShared: includeShared ? 'true' : 'false'
+                        from: shown.from.slice(0, 10),
+                        to: end,
+                        includeShared: shown.includeShared
                       }
                     }}
-                    leading={<IconTile icon={CATEGORY_ICONS[category.code]} />}
+                    leading={<CategorySwatch rank={rank} />}
                     title={categoryName(category.code)}
                     subtitle={t('shareOfSpending', { share: isolate(share) })}
                     trailing={
-                      <Text
-                        selectable
-                        className="text-base font-semibold tabular-nums leading-[22px]"
-                      >
-                        {amount}
-                      </Text>
+                      <View className="shrink flex-row items-center gap-2">
+                        <Text
+                          selectable
+                          className="shrink text-base font-semibold tabular-nums leading-[22px]"
+                        >
+                          {amount}
+                        </Text>
+                        <Icon
+                          as={ChevronRight}
+                          size={18}
+                          className="text-primary"
+                        />
+                      </View>
                     }
                   />
                 );
@@ -396,11 +500,4 @@ export function SpendingDetails({
       ) : null}
     </>
   );
-}
-
-// Report ranges end at an exclusive instant; history filters take the last included day.
-function lastDay(exclusiveTo: string) {
-  return new Date(new Date(exclusiveTo).getTime() - 86400000)
-    .toISOString()
-    .slice(0, 10);
 }
