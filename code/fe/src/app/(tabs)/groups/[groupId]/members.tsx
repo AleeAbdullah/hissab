@@ -328,12 +328,16 @@ function ReportMemberButton({
         asChild
       >
         <Button
-          className="w-12 px-0"
+          size="compact"
+          className="px-1"
           variant="ghost"
           role="link"
           accessibilityLabel={t('report', { name: isolate(name) })}
         >
-          <Icon as={Flag} size={20} className="text-muted-foreground" />
+          <Icon as={Flag} size={16} className="text-muted-foreground" />
+          <Text className="text-[13px] text-muted-foreground">
+            {t('common:report')}
+          </Text>
         </Button>
       </Link>
     </View>

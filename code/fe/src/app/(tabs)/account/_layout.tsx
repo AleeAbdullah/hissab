@@ -22,6 +22,8 @@ export default function AccountLayout() {
         }}
       />
       <Stack.Screen name="profile" options={{ title: t('profile') }} />
+      <Stack.Screen name="currency" options={{ title: t('displayCurrency') }} />
+      <Stack.Screen name="language" options={{ title: t('language') }} />
       <Stack.Screen
         name="change-password"
         options={{ title: t('changePassword') }}

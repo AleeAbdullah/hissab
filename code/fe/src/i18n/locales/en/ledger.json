@@ -15,7 +15,7 @@
   "retry": "Retry",
   "label": "{{title}}. {{summary}}. {{amount}}",
   "loading": "Loading…",
-  "seeAllInActivity": "See all in Activity",
+  "seeAllInActivity": "View shared activity",
   "owesYou": "{{name}} owes you",
   "youOwe": "You owe {{name}}",
   "youReOwed": "You're owed",
@@ -24,7 +24,7 @@
   "betweenTheTwoOfYouOutsideGroups": "Between the two of you, outside groups.",
   "everyoneInThisGroupIsSettled": "Everyone in this group is settled.",
   "settleUp": "Settle up",
-  "balanceDetails": "Balance details",
+  "balanceDetails": "Balances",
   "groupBalancesDoNotAddUpToZero": "Group balances do not add up to zero.",
   "recordADifferentPayment": "Record a different payment",
   "openMembers_one": "{{count}} other member has an open balance.",
@@ -50,5 +50,6 @@
   "people_many": "{{count}} people",
   "youPaidCategory": "You paid · {{category}}",
   "payersCategory": "Payers: {{count}} · {{category}}",
-  "youPaidPerson": "You paid {{recipient}}"
+  "youPaidPerson": "You paid {{recipient}}",
+  "yourBalanceSettled": "Your balance is settled"
 }

@@ -15,7 +15,7 @@
   "retry": "Reintentar",
   "label": "{{title}}. {{summary}}. {{amount}}",
   "loading": "Cargando…",
-  "seeAllInActivity": "Ver todo en Actividad",
+  "seeAllInActivity": "Ver actividad compartida",
   "owesYou": "{{name}} te debe",
   "youOwe": "Debes a {{name}}",
   "youReOwed": "Te deben",
@@ -24,7 +24,7 @@
   "betweenTheTwoOfYouOutsideGroups": "Entre ustedes dos, fuera de los grupos.",
   "everyoneInThisGroupIsSettled": "Todos en este grupo están al día.",
   "settleUp": "Saldar cuentas",
-  "balanceDetails": "Detalles del saldo",
+  "balanceDetails": "Saldos",
   "groupBalancesDoNotAddUpToZero": "Los saldos del grupo no suman cero.",
   "recordADifferentPayment": "Registrar otro pago",
   "openMembers_one": "{{count}} miembro más tiene saldo pendiente.",
@@ -50,5 +50,6 @@
   "people_many": "{{count}} personas",
   "youPaidCategory": "Pagaste · {{category}}",
   "payersCategory": "Personas que pagaron: {{count}} · {{category}}",
-  "youPaidPerson": "Pagaste a {{recipient}}"
+  "youPaidPerson": "Pagaste a {{recipient}}",
+  "yourBalanceSettled": "Tu saldo está saldado"
 }

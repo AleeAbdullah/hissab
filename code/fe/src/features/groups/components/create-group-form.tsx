@@ -1,14 +1,16 @@
 import { useMutation } from '@tanstack/react-query';
 import { useNavigation, usePreventRemove } from 'expo-router/react-navigation';
 import { Stack } from 'expo-router/stack';
+import { UserPlus } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import type { Group } from '@/api/contracts';
 import { queryClient } from '@/api/query-client';
 import { ErrorMessage, Field, FormSheet, Screen } from '@/components/ui';
 import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { createGroup, groupsQuery } from '@/features/groups/api';
 import { homeQuery } from '@/features/home/api';
@@ -86,6 +88,14 @@ export function CreateGroupForm({
         }
       >
         {create.error ? <ErrorMessage error={create.error} /> : null}
+        <View className="gap-1">
+          <Text accessibilityRole="header" className="text-2xl font-semibold">
+            {t('nameGroup')}
+          </Text>
+          <Text className="text-[15px] leading-[22px] text-muted-foreground">
+            {t('recognizableName')}
+          </Text>
+        </View>
         <Field
           label={t('groupName')}
           placeholder={t('eGWeekendTrip')}
@@ -106,6 +116,12 @@ export function CreateGroupForm({
               : t('enterAGroupNameToContinueUpTo100Characters')
           }
         />
+        <View className="flex-row items-center gap-3">
+          <Icon as={UserPlus} size={20} className="text-primary" />
+          <Text className="flex-1 text-[15px] leading-[22px] text-muted-foreground">
+            {t('inviteNext')}
+          </Text>
+        </View>
       </Screen>
     </FormSheet>
   );

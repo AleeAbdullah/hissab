@@ -15,7 +15,7 @@
   "retry": "دوبارہ کوشش کریں",
   "label": "{{title}}۔ {{summary}}۔ {{amount}}",
   "loading": "لوڈ ہو رہا ہے…",
-  "seeAllInActivity": "سرگرمی میں سب دیکھیں",
+  "seeAllInActivity": "مشترکہ سرگرمی دیکھیں",
   "owesYou": "{{name}} نے آپ کو دینے ہیں",
   "youOwe": "آپ نے {{name}} کو دینے ہیں",
   "youReOwed": "آپ نے لینے ہیں",
@@ -24,7 +24,7 @@
   "betweenTheTwoOfYouOutsideGroups": "آپ دونوں کا حساب، گروپس کے علاوہ۔",
   "everyoneInThisGroupIsSettled": "اس گروپ میں سب کا حساب برابر ہے۔",
   "settleUp": "حساب چکائیں",
-  "balanceDetails": "بقایا جات کی تفصیل",
+  "balanceDetails": "بقایا",
   "groupBalancesDoNotAddUpToZero": "گروپ کے بقایا جات کا مجموعہ صفر نہیں ہے۔",
   "recordADifferentPayment": "دوسری ادائیگی درج کریں",
   "openMembers_one": "{{count}} مزید رکن کا حساب باقی ہے۔",
@@ -50,5 +50,6 @@
   "people_many": "{{count}} شخص",
   "youPaidCategory": "آپ نے ادا کیا · {{category}}",
   "payersCategory": "ادا کرنے والے: {{count}} · {{category}}",
-  "youPaidPerson": "آپ نے {{recipient}} کو ادا کیا"
+  "youPaidPerson": "آپ نے {{recipient}} کو ادا کیا",
+  "yourBalanceSettled": "آپ کا حساب برابر ہے"
 }

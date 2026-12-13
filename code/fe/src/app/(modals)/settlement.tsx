@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useNavigation, usePreventRemove } from 'expo-router/react-navigation';
 import { X } from 'lucide-react-native';
 import { useRef } from 'react';
@@ -22,9 +22,16 @@ import {
   SettlementEditor,
   type SettlementFormDraft
 } from '@/features/settlements/components/settlement-editor';
+import { isolate } from '@/i18n';
+import { formatDate } from '@/lib/dates';
+import { formatMinorAmount } from '@/lib/money';
 
 export default function SettlementScreen() {
   const { t } = useTranslation(['settlements', 'common']);
+  const { friendId, groupId } = useLocalSearchParams<{
+    friendId?: string;
+    groupId?: string;
+  }>();
   const dialog = useDialog();
   const navigation = useNavigation();
   const allowExit = useRef(false);
@@ -40,7 +47,7 @@ export default function SettlementScreen() {
   const create = useMutation({
     mutationFn: (body: Parameters<typeof createSettlement>[1]) =>
       createSettlement(draft!.ledgerId, body),
-    onSuccess: async () => {
+    onSuccess: async (payment) => {
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ['ledgers', draft!.ledgerId]
@@ -52,14 +59,48 @@ export default function SettlementScreen() {
       allowExit.current = true;
       persistedDraft.clear();
       clearDraft();
-      router.back();
+      if (!draft || draft.ledgerId !== payment.ledgerId) {
+        router.back();
+        return;
+      }
+      if (
+        friendId &&
+        draft.members.some(
+          (member) =>
+            member.userId === friendId && member.userId !== draft.currentUserId
+        )
+      ) {
+        router.dismissTo({
+          pathname: '/groups/friends/[friendId]',
+          params: { records: 'payments', friendId, ledgerId: draft.ledgerId }
+        });
+      } else if (groupId === draft.ledgerId) {
+        router.dismissTo({
+          pathname: '/groups/[groupId]',
+          params: { records: 'payments', groupId }
+        });
+      } else router.back();
+      dialog(
+        t('recorded'),
+        t('recordedDetails', {
+          amount: isolate(
+            formatMinorAmount(payment.amountMinor, draft.displayCurrency)
+          ),
+          date: isolate(formatDate(payment.occurredAt))
+        }),
+        [{ text: t('common:done') }],
+        { tone: 'success' }
+      );
     },
     onSettled: () => {
       submitting.current = false;
     }
   });
   usePreventRemove(create.isPending, ({ data }) => {
-    if (allowExit.current) navigation.dispatch(data.action);
+    // The root stack owns (modals). A dismissTo replayed from its child
+    // carries the child's route key, which the root can't pop.
+    if (allowExit.current)
+      (navigation.getParent() ?? navigation).dispatch(data.action);
   });
   const busy = create.isPending || create.isSuccess;
   if (!ledgerReady || !persistedDraft.ready) return <Loading />;
@@ -79,6 +120,14 @@ export default function SettlementScreen() {
     }
     dialog(t('discardDraftQuestion'), t('discardDraftBody'), [
       { text: t('keepEditing'), style: 'cancel' },
+      {
+        text: t('keepDraft'),
+        onPress: () => {
+          allowExit.current = true;
+          clearDraft();
+          router.back();
+        }
+      },
       {
         text: t('discardDraft'),
         style: 'destructive',
@@ -113,7 +162,7 @@ export default function SettlementScreen() {
       <SettlementEditor
         ledgerName={draft.ledgerName}
         error={create.error ?? balances.error}
-        initialPayment={draft.settlement}
+        initialPayment={persistedDraft.draft ? undefined : draft.settlement}
         balances={balances.data}
         currentUserId={draft.currentUserId}
         displayCurrency={draft.displayCurrency}

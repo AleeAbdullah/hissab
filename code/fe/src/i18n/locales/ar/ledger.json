@@ -15,7 +15,7 @@
   "retry": "إعادة المحاولة",
   "label": "{{title}}. {{summary}}. {{amount}}",
   "loading": "جارٍ التحميل…",
-  "seeAllInActivity": "عرض الكل في النشاط",
+  "seeAllInActivity": "عرض النشاط المشترك",
   "owesYou": "{{name}} مدين لك",
   "youOwe": "أنت مدين لـ {{name}}",
   "youReOwed": "لك مستحقات",
@@ -24,7 +24,7 @@
   "betweenTheTwoOfYouOutsideGroups": "بينكما، خارج المجموعات.",
   "everyoneInThisGroupIsSettled": "جميع أرصدة هذه المجموعة مسوّاة.",
   "settleUp": "تسوية الحساب",
-  "balanceDetails": "تفاصيل الرصيد",
+  "balanceDetails": "الأرصدة",
   "groupBalancesDoNotAddUpToZero": "مجموع أرصدة المجموعة لا يساوي صفرًا.",
   "recordADifferentPayment": "تسجيل دفعة أخرى",
   "openMembers_one": "عدد الأعضاء الآخرين ذوي الرصيد المفتوح: {{count}}.",
@@ -50,5 +50,6 @@
   "people_many": "{{count}} شخصًا",
   "youPaidCategory": "لقد دفعت · {{category}}",
   "payersCategory": "عدد الدافعين: {{count}} · {{category}}",
-  "youPaidPerson": "لقد دفعت إلى {{recipient}}"
+  "youPaidPerson": "لقد دفعت إلى {{recipient}}",
+  "yourBalanceSettled": "رصيدك مسوّى"
 }

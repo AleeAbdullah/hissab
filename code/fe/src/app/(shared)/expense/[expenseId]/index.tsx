@@ -23,10 +23,11 @@ import {
   userBalancesQuery
 } from '@/features/balances/api';
 import { deleteExpense, expenseQuery } from '@/features/expenses/api';
+import { viewerEffect } from '@/features/expenses/form';
 import { homeQuery } from '@/features/home/api';
 import { useLedgerName } from '@/features/ledger/use-ledger-name';
 import { CATEGORY_ICONS } from '@/features/personal/components/category-picker';
-import { i18n, isolate } from '@/i18n';
+import { isolate } from '@/i18n';
 import { categoryName } from '@/i18n/categories';
 import { formatDate } from '@/lib/dates';
 import { formatMinorAmount } from '@/lib/money';
@@ -72,6 +73,13 @@ export default function ExpenseDetailScreen() {
     balances.data?.members.map((member) => [member.userId, member.displayName])
   );
   const name = (userId: string) => names.get(userId) ?? t('member');
+  const viewerId = profile.data.id;
+  const paid = expense.data.payers.find(
+    (payer) => payer.userId === viewerId
+  )?.amountMinor;
+  const share = expense.data.participants.find(
+    (item) => item.userId === viewerId
+  )?.owedMinor;
   const editable =
     expense.data.status === 'ACTIVE' &&
     expense.data.createdByUserId === profile.data.id;
@@ -98,17 +106,34 @@ export default function ExpenseDetailScreen() {
         deleted={expense.data.status === 'DELETED'}
       />
       {expense.data.status === 'ACTIVE' ? (
-        <Text
-          selectable
-          className="text-center text-[15px] font-semibold leading-[22px]"
-        >
-          {viewerEffect(
-            expense.data.payers,
-            expense.data.participants,
-            profile.data.id,
-            profile.data.displayCurrency
-          )}
-        </Text>
+        <View className="gap-1">
+          {paid || share ? (
+            <Text
+              selectable
+              className="text-center text-[15px] leading-[22px] text-muted-foreground"
+            >
+              {t('yourPaidAndShare', {
+                paid: isolate(
+                  formatMinorAmount(paid ?? '0', profile.data.displayCurrency)
+                ),
+                share: isolate(
+                  formatMinorAmount(share ?? '0', profile.data.displayCurrency)
+                )
+              })}
+            </Text>
+          ) : null}
+          <Text
+            selectable
+            className="text-center text-[15px] font-semibold leading-[22px]"
+          >
+            {viewerEffect(
+              expense.data.payers,
+              expense.data.participants,
+              profile.data.id,
+              profile.data.displayCurrency
+            )}
+          </Text>
+        </View>
       ) : null}
       {expense.data.status === 'DELETED' ? (
         <Notice title={t('deletedExpense')}>
@@ -132,6 +157,16 @@ export default function ExpenseDetailScreen() {
         name={name}
         viewerId={profile.data.id}
       />
+      {expense.data.status === 'ACTIVE' && !editable ? (
+        <Text
+          selectable
+          className="text-[15px] leading-[22px] text-muted-foreground"
+        >
+          {t('creatorOnly', {
+            name: isolate(name(expense.data.createdByUserId))
+          })}
+        </Text>
+      ) : null}
       {editable ? (
         <View className="gap-3">
           <Link
@@ -231,27 +266,3 @@ function Allocations({
 }
 
 // What this one expense means for the viewer, like Splitwise's "You lent".
-function viewerEffect(
-  payers: { userId: string; amountMinor: string }[],
-  participants: { userId: string; owedMinor: string }[],
-  viewerId: string,
-  displayCurrency: Parameters<typeof formatMinorAmount>[1]
-) {
-  const paid = BigInt(
-    payers.find((payer) => payer.userId === viewerId)?.amountMinor ?? '0'
-  );
-  const owed = BigInt(
-    participants.find((item) => item.userId === viewerId)?.owedMinor ?? '0'
-  );
-  const net = paid - owed;
-  const amount = formatMinorAmount(
-    (net < 0n ? -net : net).toString(),
-    displayCurrency
-  );
-  if (paid === 0n && owed === 0n)
-    return i18n.t('expenses:youreNotPartOfThisExpense');
-  if (net > 0n) return i18n.t('expenses:youLent', { amount: isolate(amount) });
-  if (net < 0n)
-    return i18n.t('expenses:youBorrowed', { amount: isolate(amount) });
-  return i18n.t('expenses:youPaidYourShare');
-}

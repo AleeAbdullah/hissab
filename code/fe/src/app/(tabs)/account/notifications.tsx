@@ -1,11 +1,19 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { Link } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
 import type { NotificationPreferences } from '@/api/contracts';
 import { queryClient } from '@/api/query-client';
-import { Card, ErrorMessage, Loading, Notice, Screen } from '@/components/ui';
+import {
+  Card,
+  ErrorMessage,
+  Loading,
+  Notice,
+  Screen,
+  SectionLabel
+} from '@/components/ui';
 import { Button } from '@/components/ui/button';
 import { useDialog } from '@/components/ui/dialog';
 import { ThemedSwitch } from '@/components/ui/switch';
@@ -28,11 +36,6 @@ export default function NotificationsScreen() {
   const { t } = useTranslation(['account', 'common']);
   const options: { key: PreferenceKey; title: string; description: string }[] =
     [
-      {
-        key: 'pushEnabled',
-        title: t('pushNotifications'),
-        description: t('receiveTallyStickAlertsOnThisDevice')
-      },
       {
         key: 'expenseActivityEnabled',
         title: t('expenses'),
@@ -119,41 +122,65 @@ export default function NotificationsScreen() {
           {setupError}
         </Notice>
       ) : null}
-      {preferences.data ? (
-        <Card>
-          {options.map((option) => (
+      <Card>
+        {canRegisterPushNotifications() ? (
+          preferences.data ? (
             <PreferenceRow
-              key={option.key}
-              title={option.title}
-              description={option.description}
-              value={
-                option.key === 'pushEnabled'
-                  ? // On only when this phone is registered too; turning it on registers it.
-                    canRegisterPushNotifications() &&
-                    preferences.data.pushEnabled &&
-                    deviceRegistered
-                  : preferences.data[option.key]
-              }
-              disabled={
-                isUpdating ||
-                revokePush.isPending ||
-                (option.key === 'pushEnabled' &&
-                  !canRegisterPushNotifications())
-              }
-              onChange={(value) => update(option.key, value)}
-              unavailable={
-                option.key === 'pushEnabled' && !canRegisterPushNotifications()
-              }
+              title={t('pushNotifications')}
+              description={t('receiveTallyStickAlertsOnThisDevice')}
+              value={preferences.data.pushEnabled && deviceRegistered}
+              disabled={isUpdating || revokePush.isPending}
+              onChange={(value) => update('pushEnabled', value)}
             />
-          ))}
-        </Card>
+          ) : null
+        ) : (
+          <View className="gap-2 p-4 pb-1">
+            <View className="flex-row flex-wrap items-center justify-between gap-2">
+              <Text className="text-[17px] font-semibold leading-[23px]">
+                {t('pushHere')}
+              </Text>
+              <Text className="rounded-lg bg-muted px-2 py-1 text-[13px] leading-[18px] text-muted-foreground">
+                {t('unavailable')}
+              </Text>
+            </View>
+            <Text className="text-[15px] leading-[22px] text-muted-foreground">
+              {t('pushIsntAvailableInThisVersionOfTallyStick')}
+            </Text>
+          </View>
+        )}
+        <Link href="/home/inbox" asChild>
+          <Button
+            role="link"
+            size="compact"
+            variant="link"
+            className="self-start px-4"
+          >
+            <Text>{t('openInbox')}</Text>
+          </Button>
+        </Link>
+      </Card>
+      {preferences.data ? (
+        <>
+          <View className="gap-1">
+            <SectionLabel>{t('pushPreferences')}</SectionLabel>
+            <Text className="text-[15px] leading-[22px] text-muted-foreground">
+              {t('pushChoices')}
+            </Text>
+          </View>
+          <Card>
+            {options.map((option) => (
+              <PreferenceRow
+                key={option.key}
+                title={option.title}
+                description={option.description}
+                value={preferences.data[option.key]}
+                disabled={isUpdating || revokePush.isPending}
+                onChange={(value) => update(option.key, value)}
+              />
+            ))}
+          </Card>
+        </>
       ) : null}
-      <Text
-        selectable
-        className="text-[13px] leading-[18px] text-muted-foreground"
-      >
-        {t('theseChooseWhichAlertsPushSendsTheInboxShows')}
-      </Text>
       {deviceRegistered ? (
         <Button
           variant="destructiveOutline"
@@ -202,17 +229,14 @@ function PreferenceRow({
   description,
   value,
   disabled,
-  onChange,
-  unavailable
+  onChange
 }: {
   title: string;
   description: string;
   value: boolean;
   disabled: boolean;
   onChange: (value: boolean) => void;
-  unavailable: boolean;
 }) {
-  const { t } = useTranslation(['account', 'common']);
   return (
     <View className="gap-2 border-b border-border p-4">
       <View className="min-h-12 flex-row items-center gap-3">
@@ -224,21 +248,12 @@ function PreferenceRow({
         </View>
         <ThemedSwitch
           accessibilityLabel={title}
-          accessibilityHint={
-            unavailable
-              ? t('pushIsntAvailableInThisVersionOfTallyStick')
-              : description
-          }
+          accessibilityHint={description}
           value={value}
           disabled={disabled}
           onValueChange={onChange}
         />
       </View>
-      {unavailable ? (
-        <Text className="text-[13px] leading-[18px] text-muted-foreground">
-          {t('pushIsntAvailableInThisVersionOfTallyStick')}
-        </Text>
-      ) : null}
     </View>
   );
 }

@@ -3,8 +3,6 @@ import { View } from 'react-native';
 import { PieChart } from 'react-native-gifted-charts';
 
 import type { PersonalCategoryCode } from '@/api/contracts';
-import { Text } from '@/components/ui/text';
-import { SpendingPlotFrame } from '@/features/personal/components/spending-chart';
 import {
   spendingRatio,
   spendingShareLabel
@@ -13,9 +11,9 @@ import { isolate } from '@/i18n';
 import { categoryName } from '@/i18n/categories';
 import { THEME_VARIABLES, useThemeVariable } from '@/lib/theme';
 
-// Single-hue ramp: the top categories step down in opacity, the rest share one neutral.
-const RAMP_ALPHAS = [1, 0.72, 0.5, 0.32] as const;
-const NEUTRAL_ALPHA = 0.35;
+// Alternate Copper and Ink so adjacent slices differ in both hue and brightness.
+const RAMP_ALPHAS = [1, 1, 0.55, 0.55] as const;
+const NEUTRAL_ALPHA = 0.3;
 
 function withAlpha(color: string, alpha: number) {
   return alpha < 1 && /^#[0-9a-f]{6}$/i.test(color)
@@ -26,11 +24,12 @@ function withAlpha(color: string, alpha: number) {
 }
 
 function useCategoryColor() {
-  const primary = useThemeVariable(THEME_VARIABLES.primary);
+  const primary = useThemeVariable(THEME_VARIABLES.primaryText);
+  const ink = useThemeVariable(THEME_VARIABLES.foreground);
   const neutral = useThemeVariable(THEME_VARIABLES.mutedForeground);
   return (rank: number) =>
     rank < RAMP_ALPHAS.length
-      ? withAlpha(primary, RAMP_ALPHAS[rank])
+      ? withAlpha(rank % 2 === 0 ? primary : ink, RAMP_ALPHAS[rank])
       : withAlpha(neutral, NEUTRAL_ALPHA);
 }
 
@@ -78,60 +77,36 @@ export function SpendingDonut({
         ]
       : [])
   ].filter((slice) => slice.value > 0);
-  const leader = categories[0];
   return (
-    <SpendingPlotFrame>
-      <View
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={t('donutLabel', {
-          items:
-            categories
-              .map((category) =>
-                t('itemValue', {
-                  label: categoryName(category.code),
-                  value: isolate(
-                    spendingShareLabel(category.amountMinor, total)
-                  )
-                })
-              )
-              .join(t('listSeparator')) || t('noSpendingRecorded')
-        })}
-      >
-        <PieChart
-          data={
-            slices.length
-              ? slices
-              : [{ value: 100, color: colorFor(RAMP_ALPHAS.length) }]
-          }
-          donut
-          radius={92}
-          innerRadius={64}
-          innerCircleColor={card}
-          strokeColor={card}
-          strokeWidth={slices.length > 1 ? 2 : 0}
-          isAnimated={false}
-          centerLabelComponent={() => (
-            <View className="max-w-[112px] items-center">
-              <Text
-                numberOfLines={2}
-                maxFontSizeMultiplier={1.3}
-                className="text-center text-sm text-muted-foreground"
-              >
-                {leader ? categoryName(leader.code) : t('noSpending')}
-              </Text>
-              {leader ? (
-                <Text
-                  maxFontSizeMultiplier={1.3}
-                  className="text-xl font-semibold"
-                >
-                  {spendingShareLabel(leader.amountMinor, total)}
-                </Text>
-              ) : null}
-            </View>
-          )}
-        />
-      </View>
-    </SpendingPlotFrame>
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={t('donutLabel', {
+        items:
+          categories
+            .map((category) =>
+              t('itemValue', {
+                label: categoryName(category.code),
+                value: isolate(spendingShareLabel(category.amountMinor, total))
+              })
+            )
+            .join(t('listSeparator')) || t('noSpendingRecorded')
+      })}
+    >
+      <PieChart
+        data={
+          slices.length
+            ? slices
+            : [{ value: 100, color: colorFor(RAMP_ALPHAS.length) }]
+        }
+        donut
+        radius={56}
+        innerRadius={39}
+        innerCircleColor={card}
+        strokeColor={card}
+        strokeWidth={slices.length > 1 ? 2 : 0}
+        isAnimated={false}
+      />
+    </View>
   );
 }

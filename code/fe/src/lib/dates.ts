@@ -16,15 +16,14 @@ export function formatDate(value: string | Date, includeYear = true) {
     .replace(/\bSept\b/, 'Sep');
 }
 
-export function formatTime(value: string | Date) {
-  return (
-    new Intl.DateTimeFormat(intlLocale(), {
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-      timeZone: 'UTC'
-    }).format(dateValue(value)) + ' UTC'
-  );
+export function formatTime(value: string | Date, local = false) {
+  const time = new Intl.DateTimeFormat(intlLocale(), {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: local ? undefined : 'UTC'
+  }).format(dateValue(value));
+  return local ? time : `${time} UTC`;
 }
 
 export function formatDateTime(value: string | Date) {

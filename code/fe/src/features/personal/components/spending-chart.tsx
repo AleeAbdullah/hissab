@@ -26,7 +26,7 @@ const AXIS_LABEL_WIDTH = 64;
 const AXIS_LABELS_HEIGHT = 24;
 
 // Fixed-height placeholder for non-chart states. It spans the plot, the gap, and
-// the axis-label row, so loading, error, donut, and chart states are the same height.
+// the axis-label row of the daily and cumulative charts.
 export function SpendingPlotFrame({
   compact = false,
   children
@@ -64,7 +64,7 @@ export function SpendingChart({
 }) {
   const { t } = useTranslation(['personal', 'common']);
   const [measuredWidth, setMeasuredWidth] = useState(0);
-  const primary = useThemeVariable(THEME_VARIABLES.primary);
+  const primary = useThemeVariable(THEME_VARIABLES.primaryText);
   const border = useThemeVariable(THEME_VARIABLES.border);
   const points = spendingPoints(buckets, range, bucket);
   const total = points.at(-1)?.totalMinor ?? '0';

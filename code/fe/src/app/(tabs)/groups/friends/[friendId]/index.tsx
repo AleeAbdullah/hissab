@@ -144,6 +144,9 @@ export default function FriendDetailScreen() {
           ) : null}
         </View>
       </View>
+      <Text className="text-[15px] leading-[22px] text-muted-foreground">
+        {t('directExpenses')}
+      </Text>
       <LedgerBalancePanel
         balances={balances.data}
         draft={draft}

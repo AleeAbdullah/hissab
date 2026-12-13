@@ -1,6 +1,18 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import Constants from 'expo-constants';
-import { ExternalLink } from 'lucide-react-native';
+import { useLocalSearchParams } from 'expo-router';
+import {
+  Banknote,
+  Bell,
+  ExternalLink,
+  FileText,
+  Languages,
+  LockKeyhole,
+  Shield,
+  Smartphone,
+  Trash2,
+  UserRoundX
+} from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -23,7 +35,6 @@ import {
   sessionsQuery
 } from '@/features/account/api';
 import { ExportAccountRow } from '@/features/account/components/export-account-row';
-import { LocalePicker } from '@/features/account/components/locale-picker';
 import {
   canRegisterPushNotifications,
   pushDeviceQuery
@@ -32,24 +43,28 @@ import { isActiveSession } from '@/features/account/sessions';
 import { signOut } from '@/features/auth/api';
 import { useSession } from '@/features/auth/session';
 import { isolate } from '@/i18n';
+import { languageNames, type Locale } from '@/i18n/locale';
 
 const externalIcon = (
   <Icon as={ExternalLink} size={18} className="text-muted-foreground" />
 );
 
 export default function AccountScreen() {
-  const { t } = useTranslation(['account', 'common']);
+  const { t, i18n } = useTranslation(['account', 'common']);
+  const { saved, at } = useLocalSearchParams<{ saved?: string; at?: string }>();
   const dialog = useDialog();
   const profile = useQuery(profileQuery);
   const sessions = useQuery(sessionsQuery);
   const notifications = useQuery(notificationPreferencesQuery);
   const userId = useSession()?.user.id;
+  const pushAvailable = canRegisterPushNotifications();
   const pushDevice = useQuery({
     ...pushDeviceQuery(userId ?? ''),
     enabled: !!userId
   });
   const mutation = useMutation({ mutationFn: signOut });
   if (profile.isLoading) return <Loading />;
+  const confirmed = at && at === profile.data?.updatedAt ? saved : undefined;
 
   return (
     <Screen>
@@ -60,6 +75,7 @@ export default function AccountScreen() {
         <Card>
           <Row
             title={profile.data.displayName}
+            titleBadge={confirmed === 'name' ? t('saved') : undefined}
             subtitle={profile.data.email}
             href="/account/profile"
             leading={<Avatar name={profile.data.displayName} large />}
@@ -70,15 +86,27 @@ export default function AccountScreen() {
       <Card>
         <Row
           title={t('displayCurrency')}
+          leading={<Icon as={Banknote} size={20} className="text-primary" />}
+          titleBadge={confirmed === 'currency' ? t('saved') : undefined}
           detail={profile.data?.displayCurrency}
-          href="/account/profile"
+          href="/account/currency"
         />
-        <LocalePicker savedLocale={profile.data?.locale} />
+        <Row
+          title={t('language')}
+          leading={<Icon as={Languages} size={20} className="text-primary" />}
+          titleBadge={confirmed === 'language' ? t('saved') : undefined}
+          detail={isolate(
+            languageNames[profile.data?.locale ?? (i18n.language as Locale)]
+          )}
+          href="/account/language"
+        />
         <Row
           title={t('notifications')}
+          leading={<Icon as={Bell} size={20} className="text-primary" />}
+          subtitle={pushAvailable ? undefined : t('pushUnavailableHere')}
           detail={
-            !canRegisterPushNotifications()
-              ? t('unavailable')
+            !pushAvailable
+              ? undefined
               : notifications.data?.pushEnabled
                 ? pushDevice.data
                   ? t('on')
@@ -94,10 +122,19 @@ export default function AccountScreen() {
       </Card>
       <SectionLabel>{t('security')}</SectionLabel>
       <Card>
-        <Row title={t('changePassword')} href="/account/change-password" />
-        <Row title={t('blockedPeople')} href="/account/blocked-people" />
+        <Row
+          title={t('changePassword')}
+          leading={<Icon as={LockKeyhole} size={20} className="text-primary" />}
+          href="/account/change-password"
+        />
+        <Row
+          title={t('blockedPeople')}
+          leading={<Icon as={UserRoundX} size={20} className="text-primary" />}
+          href="/account/blocked-people"
+        />
         <Row
           title={t('devicesAndSessions')}
+          leading={<Icon as={Smartphone} size={20} className="text-primary" />}
           detail={
             sessions.data
               ? t('activeSessions', {
@@ -115,6 +152,8 @@ export default function AccountScreen() {
         <ExportAccountRow />
         <Row
           title={t('deleteAccount')}
+          leading={<Icon as={Trash2} size={20} className="text-destructive" />}
+          subtitle={t('deleteHint')}
           href="/account/delete-account"
           destructive
         />
@@ -123,11 +162,13 @@ export default function AccountScreen() {
       <Card>
         <Row
           title={t('privacyPolicy')}
+          leading={<Icon as={Shield} size={20} className="text-primary" />}
           href="https://hissabapp.vercel.app/privacy/"
           trailing={externalIcon}
         />
         <Row
           title={t('termsAndConditions')}
+          leading={<Icon as={FileText} size={20} className="text-primary" />}
           href="https://hissabapp.vercel.app/terms/"
           trailing={externalIcon}
         />

@@ -15,7 +15,7 @@
   "retry": "Dobara koshish karein",
   "label": "{{title}}. {{summary}}. {{amount}}",
   "loading": "Load ho raha hai…",
-  "seeAllInActivity": "Activity mein sab dekhein",
+  "seeAllInActivity": "Mushtarka activity dekhein",
   "owesYou": "{{name}} ne aap ko dene hain",
   "youOwe": "Aap ne {{name}} ko dene hain",
   "youReOwed": "Aap ne lene hain",
@@ -24,7 +24,7 @@
   "betweenTheTwoOfYouOutsideGroups": "Aap dono ka hisaab, groups ke ilawa.",
   "everyoneInThisGroupIsSettled": "Is group mein sab ka hisaab barabar hai.",
   "settleUp": "Hisaab chukayein",
-  "balanceDetails": "Hisaab ki tafseel",
+  "balanceDetails": "Baqaya",
   "groupBalancesDoNotAddUpToZero": "Group ka kul hisaab zero nahi hai.",
   "recordADifferentPayment": "Doosri payment record karein",
   "openMembers_one": "{{count}} aur member ka hisaab baqi hai.",
@@ -50,5 +50,6 @@
   "people_many": "{{count}} log",
   "youPaidCategory": "Aap ne ada kiya · {{category}}",
   "payersCategory": "Ada karne walay: {{count}} · {{category}}",
-  "youPaidPerson": "Aap ne {{recipient}} ko ada kiya"
+  "youPaidPerson": "Aap ne {{recipient}} ko ada kiya",
+  "yourBalanceSettled": "Aap ka hisaab barabar hai"
 }

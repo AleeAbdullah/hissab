@@ -1,13 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, useColorScheme, View } from 'react-native';
 
-import { Icons } from '@/components/icons';
 import { ErrorMessage, Field, Screen } from '@/components/ui';
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { forgotPassword } from '@/features/auth/api';
 import { AuthPageHeader } from '@/features/auth/components/auth-page-header';
@@ -16,6 +15,7 @@ import { isolate } from '@/i18n';
 
 export default function ForgotPasswordScreen() {
   const { t } = useTranslation(['auth', 'common']);
+  const dark = useColorScheme() === 'dark';
   const [email, setEmail] = useState('');
   const [emailTouched, setEmailTouched] = useState(false);
   const mutation = useMutation({ mutationFn: forgotPassword });
@@ -23,28 +23,46 @@ export default function ForgotPasswordScreen() {
   if (mutation.isSuccess) {
     return (
       <Screen>
-        <View className="flex-1 justify-center gap-2">
-          <View className="size-[72px] items-center justify-center rounded-full bg-accent">
-            <Icon as={Icons.check} size={32} className="text-primary" />
-          </View>
-          <Text selectable className="text-xl font-semibold leading-[25px]">
+        <View className="flex-grow items-center justify-center gap-4">
+          <Image
+            source={
+              dark
+                ? require('@/assets/images/welcome/mail-dark.png')
+                : require('@/assets/images/welcome/mail.png')
+            }
+            style={{ width: 144, height: 101 }}
+            contentFit="contain"
+            accessible={false}
+          />
+          <Text
+            selectable
+            accessibilityRole="header"
+            className="text-center text-[32px] font-semibold leading-[38px]"
+          >
             {t('checkYourEmail')}
           </Text>
           <Text
             selectable
-            className="text-[15px] leading-[22px] text-muted-foreground"
+            className="text-center text-base text-muted-foreground"
           >
-            {t('resetEmailSent', { email: isolate(email) })}
+            {t('resetEmailSent', { email: isolate(email.trim()) })}
           </Text>
-          <Text selectable className="text-xs leading-4 text-muted-foreground">
-            {t('weDoNotConfirmWhetherAnEmailIsRegistered')}
-          </Text>
-        </View>
-        <Link href="/sign-in" asChild>
-          <Button variant="outline" role="link">
-            <Text>{t('backToSignIn')}</Text>
+          <Link href="/sign-in" replace asChild>
+            <Button className="mt-2 self-stretch" role="link">
+              <Text>{t('backToSignIn')}</Text>
+            </Button>
+          </Link>
+          <Button
+            variant="link"
+            onPress={() => {
+              mutation.reset();
+              setEmailTouched(false);
+              setEmail('');
+            }}
+          >
+            <Text>{t('anotherEmail')}</Text>
           </Button>
-        </Link>
+        </View>
       </Screen>
     );
   }
@@ -57,20 +75,27 @@ export default function ForgotPasswordScreen() {
   return (
     <Screen
       footer={
-        <Button
-          disabled={!emailValid || mutation.isPending}
-          accessibilityState={{
-            disabled: !emailValid || mutation.isPending,
-            busy: mutation.isPending
-          }}
-          onPress={submit}
-        >
-          {mutation.isPending ? (
-            <ActivityIndicator className="text-primary-foreground" />
-          ) : (
-            <Text>{t('sendResetLink')}</Text>
-          )}
-        </Button>
+        <View className="gap-1">
+          <Button
+            disabled={!emailValid || mutation.isPending}
+            accessibilityState={{
+              disabled: !emailValid || mutation.isPending,
+              busy: mutation.isPending
+            }}
+            onPress={submit}
+          >
+            {mutation.isPending ? (
+              <ActivityIndicator className="text-primary-foreground" />
+            ) : (
+              <Text>{t('sendResetLink')}</Text>
+            )}
+          </Button>
+          <Link href="/sign-in" asChild replace>
+            <Button variant="link" size="compact" role="link">
+              <Text>{t('backToSignIn')}</Text>
+            </Button>
+          </Link>
+        </View>
       }
     >
       <AuthPageHeader
