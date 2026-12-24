@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useNavigation, usePreventRemove } from 'expo-router/react-navigation';
 import { Stack } from 'expo-router/stack';
-import { X } from 'lucide-react-native';
+import { Ellipsis, X } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, View } from 'react-native';
@@ -21,7 +21,8 @@ import {
   PersonalTransactionEditor,
   type PersonalTransactionFormDraft
 } from '@/features/personal/components/personal-transaction-editor';
-import { LARGE_TEXT_SCALE } from '@/lib/text-scale';
+import { isolate } from '@/i18n';
+import { formatDate } from '@/lib/dates';
 
 export default function PersonalTransactionScreen() {
   const { t } = useTranslation(['personal', 'common']);
@@ -44,7 +45,7 @@ export default function PersonalTransactionScreen() {
   const allowExit = useRef(false);
   const create = useMutation({
     mutationFn: createPersonalTransaction,
-    onSuccess: async () => {
+    onSuccess: async (entry) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['personal'] }),
         queryClient.invalidateQueries({ queryKey: homeQuery.queryKey })
@@ -52,6 +53,15 @@ export default function PersonalTransactionScreen() {
       persistedDraft.clear();
       allowExit.current = true;
       router.back();
+      dialog(
+        t('savedEntry'),
+        t('savedEntryDetails', {
+          description: isolate(entry.description),
+          date: isolate(formatDate(entry.occurredAt))
+        }),
+        [{ text: t('common:done') }],
+        { tone: 'success' }
+      );
     }
   });
   // Keep the sheet open while saving so the result can't navigate another screen.
@@ -74,79 +84,51 @@ export default function PersonalTransactionScreen() {
         }
       ]
     );
+  const close = (
+    <Button
+      variant="ghost"
+      className="w-12 px-0"
+      disabled={create.isPending}
+      accessibilityLabel={t('closeAddTransaction')}
+      onPress={() => router.back()}
+    >
+      <Icon as={X} size={24} />
+    </Button>
+  );
+  const options = liveDraft ? (
+    <Button
+      variant="ghost"
+      className="w-12 px-0"
+      disabled={create.isPending}
+      accessibilityLabel={t('moreOptions')}
+      accessibilityHint={t('discardDraft')}
+      onPress={discard}
+    >
+      <Icon as={Ellipsis} size={22} />
+    </Button>
+  ) : null;
   return (
     <View className="flex-1 bg-background">
       <Stack.Screen
         options={{
-          title:
-            liveDraft?.type === 'INCOME' ? t('addIncome') : t('addExpense'),
+          title: t('addTransaction'),
           headerTitleAlign: 'center',
           headerShadowVisible: false,
           gestureEnabled: !create.isPending,
-          headerLeft: () =>
-            liveDraft ? (
-              <Button
-                variant="ghost"
-                size="compact"
-                disabled={create.isPending}
-                accessibilityLabel={t('discardDraft')}
-                onPress={discard}
-              >
-                {/* The native toolbar has a fixed height, so its label stops growing at large text. */}
-                <Text
-                  maxFontSizeMultiplier={LARGE_TEXT_SCALE}
-                  className="text-destructive"
-                >
-                  {t('discardDraft')}
-                </Text>
-              </Button>
-            ) : null,
-          headerRight: () => (
-            <Button
-              variant="ghost"
-              className="w-12 px-0"
-              disabled={create.isPending}
-              accessibilityLabel={t('closeAddTransaction')}
-              onPress={() => router.back()}
-            >
-              <Icon as={X} size={24} />
-            </Button>
-          )
+          headerLeft: () => close,
+          headerRight: () => options
         }}
       />
       {Platform.OS === 'android' ? (
-        <View className="gap-1 px-5 pb-2 pt-5">
-          <View className="relative min-h-12 justify-center">
-            <Text
-              accessibilityRole="header"
-              className="px-14 text-center text-xl font-semibold"
-            >
-              {liveDraft?.type === 'INCOME' ? t('addIncome') : t('addExpense')}
-            </Text>
-            <Button
-              variant="ghost"
-              className="absolute end-0 w-12 px-0"
-              disabled={create.isPending}
-              accessibilityLabel={t('closeAddTransaction')}
-              onPress={() => router.back()}
-            >
-              <Icon as={X} size={24} />
-            </Button>
-          </View>
-          {liveDraft ? (
-            <View className="items-start">
-              <Button
-                variant="ghost"
-                size="compact"
-                className="px-0"
-                disabled={create.isPending}
-                accessibilityLabel={t('discardDraft')}
-                onPress={discard}
-              >
-                <Text className="text-destructive">{t('discardDraft')}</Text>
-              </Button>
-            </View>
-          ) : null}
+        <View className="flex-row items-center gap-1 px-3 pb-2 pt-5">
+          {close}
+          <Text
+            accessibilityRole="header"
+            className="flex-1 text-center text-xl font-semibold"
+          >
+            {t('addTransaction')}
+          </Text>
+          <View className="w-12">{options}</View>
         </View>
       ) : null}
       {profile.isLoading || !persistedDraft.ready ? (

@@ -3,7 +3,7 @@
   "done": "تم",
   "back": "رجوع",
   "amount": "المبلغ",
-  "amountLabel": "المبلغ بعملة {{currency}}",
+  "amountLabel": "{{label}} بعملة {{currency}}",
   "zero": "0",
   "today": "اليوم",
   "yesterday": "أمس",

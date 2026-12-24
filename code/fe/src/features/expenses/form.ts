@@ -1,7 +1,8 @@
 import type { SharedExpense, SharedExpenseCategoryCode } from '@/api/contracts';
 import type { CreateExpenseDto } from '@/api/generated/types.gen';
+import { i18n, isolate } from '@/i18n';
 import { dateToIso } from '@/lib/dates';
-import { minorToInput, parseMinorAmount } from '@/lib/money';
+import { formatMinorAmount, minorToInput, parseMinorAmount } from '@/lib/money';
 
 export type AmountInputs = Record<string, string>;
 
@@ -112,7 +113,7 @@ export function expenseInitialValues(expense: SharedExpense) {
   } as const;
 }
 
-function allocationsFor(userIds: string[], values: AmountInputs) {
+export function allocationsFor(userIds: string[], values: AmountInputs) {
   const allocations = userIds.map((userId) => ({
     userId,
     amountMinor: parseMinorAmount(values[userId] ?? '')
@@ -143,4 +144,29 @@ export function equalAllocations(totalMinor: string, userIds: string[]) {
       (base + (index < remainder ? 1n : 0n)).toString()
     ])
   );
+}
+
+export function viewerEffect(
+  payers: { userId: string; amountMinor: string }[],
+  participants: { userId: string; owedMinor: string }[],
+  viewerId: string,
+  displayCurrency: Parameters<typeof formatMinorAmount>[1]
+) {
+  const paid = BigInt(
+    payers.find((payer) => payer.userId === viewerId)?.amountMinor ?? '0'
+  );
+  const owed = BigInt(
+    participants.find((item) => item.userId === viewerId)?.owedMinor ?? '0'
+  );
+  const net = paid - owed;
+  const amount = formatMinorAmount(
+    (net < 0n ? -net : net).toString(),
+    displayCurrency
+  );
+  if (paid === 0n && owed === 0n)
+    return i18n.t('expenses:youreNotPartOfThisExpense');
+  if (net > 0n) return i18n.t('expenses:youLent', { amount: isolate(amount) });
+  if (net < 0n)
+    return i18n.t('expenses:youBorrowed', { amount: isolate(amount) });
+  return i18n.t('expenses:youPaidYourShare');
 }

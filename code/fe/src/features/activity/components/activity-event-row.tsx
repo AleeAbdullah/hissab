@@ -1,6 +1,7 @@
 import type { Href } from 'expo-router';
 import {
   ArrowLeftRight,
+  ChevronRight,
   UserRound,
   UsersRound,
   type LucideIcon
@@ -10,6 +11,7 @@ import { View } from 'react-native';
 
 import type { ActivityItem, DisplayCurrency } from '@/api/contracts';
 import { IconTile, ListRow } from '@/components/ui';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { activityRow } from '@/features/activity/presentation';
 import { CATEGORY_ICONS } from '@/features/personal/components/category-picker';
@@ -50,7 +52,12 @@ export function ActivityEventRow({
           }
         : undefined;
   const subtitle = 'subtitle' in row ? row.subtitle : undefined;
-  const amount = 'amount' in row ? row.amount : undefined;
+  const amount =
+    'amount' in row && row.amount
+      ? item.area === 'EXPENSE'
+        ? t('totalAmount', { amount: isolate(row.amount) })
+        : row.amount
+      : undefined;
   const deleted = 'deleted' in row && row.deleted;
   const effect = 'effect' in row ? row.effect : undefined;
   const lent = 'lent' in row && row.lent;
@@ -74,31 +81,35 @@ export function ActivityEventRow({
       title={row.title}
       subtitle={subtitle}
       trailing={
-        amount ? (
-          <View className="items-end">
+        href ? (
+          <Icon as={ChevronRight} size={18} className="text-primary" />
+        ) : null
+      }
+    >
+      {amount ? (
+        <View className="mt-1 flex-row flex-wrap items-center justify-between gap-1">
+          <Text
+            selectable
+            className={cn(
+              'text-[15px] font-medium tabular-nums leading-[22px]',
+              deleted && 'text-muted-foreground line-through'
+            )}
+          >
+            {amount}
+          </Text>
+          {effect ? (
             <Text
               selectable
               className={cn(
-                'text-base font-semibold tabular-nums leading-[22px]',
-                deleted && 'text-muted-foreground line-through'
+                'text-[15px] font-semibold leading-[22px]',
+                lent ? 'text-positive' : 'text-destructive'
               )}
             >
-              {amount}
+              {effect}
             </Text>
-            {effect ? (
-              <Text
-                selectable
-                className={cn(
-                  'text-[13px] leading-[18px]',
-                  lent ? 'text-positive' : 'text-destructive'
-                )}
-              >
-                {effect}
-              </Text>
-            ) : null}
-          </View>
-        ) : undefined
-      }
-    />
+          ) : null}
+        </View>
+      ) : null}
+    </ListRow>
   );
 }

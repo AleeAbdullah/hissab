@@ -1,11 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import { ChevronRight, Download } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Platform } from 'react-native';
 
 import { Row } from '@/components/ui';
 import { useDialog } from '@/components/ui/dialog';
+import { Icon } from '@/components/ui/icon';
 import { exportAccount } from '@/features/account/api';
 import { i18n } from '@/i18n';
 
@@ -77,6 +79,11 @@ export function ExportAccountRow() {
   return (
     <Row
       title={t('exportYourData')}
+      leading={<Icon as={Download} size={20} className="text-primary" />}
+      trailing={
+        <Icon as={ChevronRight} size={20} className="text-muted-foreground" />
+      }
+      subtitle={t('exportHint')}
       detail={mutation.isPending ? t('exporting') : undefined}
       disabled={mutation.isPending}
       onPress={() =>

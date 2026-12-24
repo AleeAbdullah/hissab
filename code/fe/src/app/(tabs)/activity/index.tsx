@@ -1,6 +1,8 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ListFilter, X } from 'lucide-react-native';
+import { useNavigation } from 'expo-router/react-navigation';
+import { ListFilter, UsersRound, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -8,6 +10,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   ScrollView,
+  useColorScheme,
   View,
   type GestureResponderEvent
 } from 'react-native';
@@ -42,6 +45,7 @@ import {
 import { connectionsQuery } from '@/features/connections/api';
 import { groupsQuery } from '@/features/groups/api';
 import { isolate } from '@/i18n';
+import { todayDate } from '@/lib/dates';
 import { usePullToRefresh } from '@/lib/pull-to-refresh';
 import { THEME_VARIABLES, useThemeVariable } from '@/lib/theme';
 
@@ -105,8 +109,9 @@ export default function ActivityScreen() {
     (ledger) => ledger.id === filters.ledgerId
   )?.name;
   const hasFilters = Boolean(filters.area || filters.ledgerId);
-  const setArea = (area: ActivityFilters['area']) =>
-    router.setParams({ area: area ?? undefined });
+  const differentDay = todayDate() !== new Date().toISOString().slice(0, 10);
+  const empty =
+    !hasFilters && !items.length && activity.isSuccess && !profile.error;
   const open = filtersOpen || params.filters === 'open';
   useEffect(() => {
     if (wasOpen.current && !open) {
@@ -144,42 +149,40 @@ export default function ActivityScreen() {
     <>
       <Stack.Screen
         options={{
-          headerRight: () => (
-            <Button
-              className="w-12 px-0"
-              variant="ghost"
-              accessibilityLabel={t('filterByGroupOrFriend')}
-              accessibilityState={{ expanded: open }}
-              onPress={(event) => {
-                filterButton.current = event.currentTarget;
-                setFiltersOpen(true);
-              }}
-            >
-              <Icon as={ListFilter} size={22} className="text-primary" />
-            </Button>
-          )
+          headerRight: empty
+            ? undefined
+            : () => (
+                <Button
+                  size="compact"
+                  variant="ghost"
+                  accessibilityLabel={t('filterByGroupOrFriend')}
+                  accessibilityState={{ expanded: open }}
+                  onPress={(event) => {
+                    filterButton.current = event.currentTarget;
+                    setFiltersOpen(true);
+                  }}
+                >
+                  <Icon as={ListFilter} size={18} className="text-primary" />
+                  <Text className="text-primary">{t('filters')}</Text>
+                </Button>
+              )
         }}
       />
       <View
+        collapsable={false}
         className="flex-1"
         accessibilityElementsHidden={open}
         importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
       >
-        {activity.isLoading || profile.isLoading ? (
-          <Loading />
-        ) : (
-          <Screen
-            refreshControl={
-              <RefreshControl
-                {...pull}
-                tintColor={primary}
-                colors={[primary]}
-              />
-            }
-          >
-            {activity.error || profile.error ? (
-              <ErrorMessage error={activity.error ?? profile.error} />
-            ) : null}
+        <Screen
+          refreshControl={
+            <RefreshControl {...pull} tintColor={primary} colors={[primary]} />
+          }
+        >
+          {activity.error || profile.error ? (
+            <ErrorMessage error={activity.error ?? profile.error} />
+          ) : null}
+          {!empty ? (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -189,69 +192,77 @@ export default function ActivityScreen() {
               {activityAreas.map((area) => (
                 <Chip
                   key={area.value ?? 'all'}
-                  label={t(
-                    area.label as
-                      'all' | 'expenses' | 'payments' | 'groups' | 'friends'
-                  )}
+                  label={t(area.label)}
                   selected={filters.area === area.value}
-                  onPress={() => setArea(area.value)}
+                  onPress={() => apply({ ...filters, area: area.value })}
                 />
               ))}
             </ScrollView>
-            {filters.ledgerId ? (
-              <View className="flex-row">
-                <Chip
-                  selected
-                  label={selectedLedgerName ?? t('selectedLedger')}
-                  trailingIcon={X}
-                  accessibilityLabel={t('removeFilter', {
-                    name: isolate(selectedLedgerName ?? t('selectedLedger'))
-                  })}
-                  onPress={() => apply({ ...filters, ledgerId: undefined })}
-                />
-              </View>
-            ) : null}
-            {items.length ? (
-              sections.map((section) => (
-                <View key={section.title}>
-                  <DayHeading>{section.title}</DayHeading>
-                  <View>
-                    {section.items.map((item, index) =>
-                      profile.data ? (
-                        <ActivityEventRow
-                          key={item.id}
-                          divided={index > 0}
-                          item={item}
-                          currentUserId={profile.data.id}
-                          displayCurrency={profile.data.displayCurrency}
-                        />
-                      ) : null
-                    )}
-                  </View>
+          ) : null}
+          {filters.ledgerId ? (
+            <View className="flex-row">
+              <Chip
+                selected
+                label={selectedLedgerName ?? t('selectedLedger')}
+                trailingIcon={X}
+                accessibilityLabel={t('removeFilter', {
+                  name: isolate(selectedLedgerName ?? t('selectedLedger'))
+                })}
+                onPress={() => apply({ ...filters, ledgerId: undefined })}
+              />
+            </View>
+          ) : null}
+          {activity.isLoading || profile.isLoading ? (
+            <Loading />
+          ) : items.length ? (
+            sections.map((section) => (
+              <View key={section.title}>
+                <DayHeading>
+                  {differentDay
+                    ? t('activityDate', { date: isolate(section.title) })
+                    : section.title}
+                </DayHeading>
+                <View>
+                  {section.items.map((item, index) =>
+                    profile.data ? (
+                      <ActivityEventRow
+                        key={item.id}
+                        divided={index > 0}
+                        item={item}
+                        currentUserId={profile.data.id}
+                        displayCurrency={profile.data.displayCurrency}
+                      />
+                    ) : null
+                  )}
                 </View>
-              ))
-            ) : activity.isSuccess ? (
-              <EmptyActivity filtered={hasFilters} />
-            ) : null}
-            {activity.hasNextPage ? (
-              <Button
-                variant="outline"
-                disabled={activity.isFetchingNextPage}
-                accessibilityState={{
-                  disabled: activity.isFetchingNextPage,
-                  busy: activity.isFetchingNextPage
-                }}
-                onPress={() => activity.fetchNextPage()}
-              >
-                {activity.isFetchingNextPage ? (
-                  <ActivityIndicator className="text-primary" />
-                ) : (
-                  <Text>{t('loadMoreActivity')}</Text>
-                )}
-              </Button>
-            ) : null}
-          </Screen>
-        )}
+              </View>
+            ))
+          ) : activity.isSuccess && !profile.error ? (
+            <EmptyActivity
+              filtered={hasFilters}
+              onReset={() => {
+                apply({});
+              }}
+            />
+          ) : null}
+          {activity.hasNextPage ? (
+            <Button
+              variant="outline"
+              disabled={activity.isFetchingNextPage}
+              accessibilityState={{
+                disabled: activity.isFetchingNextPage,
+                busy: activity.isFetchingNextPage
+              }}
+              onPress={() => activity.fetchNextPage()}
+            >
+              {activity.isFetchingNextPage ? (
+                <ActivityIndicator className="text-primary" />
+              ) : (
+                <Text>{t('loadMoreActivity')}</Text>
+              )}
+            </Button>
+          ) : null}
+        </Screen>
       </View>
       {open ? (
         <ActivityFilterSheet
@@ -271,10 +282,32 @@ export default function ActivityScreen() {
   );
 }
 
-function EmptyActivity({ filtered }: { filtered: boolean }) {
-  const { t } = useTranslation(['activity', 'common']);
+function EmptyActivity({
+  filtered,
+  onReset
+}: {
+  filtered: boolean;
+  onReset: () => void;
+}) {
+  const { t } = useTranslation(['activity', 'common', 'home']);
+  const navigation = useNavigation();
+  const dark = useColorScheme() === 'dark';
   return (
-    <View className="items-center gap-2 py-10">
+    <View className="items-center gap-3 py-10">
+      <Image
+        source={
+          filtered
+            ? dark
+              ? require('@/assets/images/welcome/mail-dark.png')
+              : require('@/assets/images/welcome/mail.png')
+            : dark
+              ? require('@/assets/images/welcome/receipt-dark.png')
+              : require('@/assets/images/welcome/receipt.png')
+        }
+        accessible={false}
+        contentFit="contain"
+        style={{ width: 158, height: 112 }}
+      />
       <Text
         selectable
         className="text-center text-xl font-semibold leading-[26px]"
@@ -288,6 +321,24 @@ function EmptyActivity({ filtered }: { filtered: boolean }) {
           ? t('tryAnotherTypeGroupOrFriend')
           : t('sharedExpensesPaymentsGroupsAndFriendsWill')}
       </Text>
+      {filtered ? (
+        <Button variant="outline" onPress={onReset} className="mt-2 w-full">
+          <Text>{t('resetFilters')}</Text>
+        </Button>
+      ) : (
+        <Button
+          role="link"
+          className="mt-2 w-full"
+          onPress={() =>
+            navigation
+              .getParent()
+              ?.navigate('groups', { screen: 'index', pop: true })
+          }
+        >
+          <Icon as={UsersRound} className="text-primary-foreground" size={20} />
+          <Text>{t('home:goToGroups')}</Text>
+        </Button>
+      )}
     </View>
   );
 }

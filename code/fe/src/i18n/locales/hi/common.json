@@ -3,7 +3,7 @@
   "done": "हो गया",
   "back": "वापस",
   "amount": "राशि",
-  "amountLabel": "{{currency}} में राशि",
+  "amountLabel": "{{label}}, {{currency}} में",
   "zero": "0",
   "today": "आज",
   "yesterday": "कल",

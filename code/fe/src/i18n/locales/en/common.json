@@ -3,7 +3,7 @@
   "done": "Done",
   "back": "Back",
   "amount": "Amount",
-  "amountLabel": "Amount in {{currency}}",
+  "amountLabel": "{{label}} in {{currency}}",
   "zero": "0",
   "today": "Today",
   "yesterday": "Yesterday",

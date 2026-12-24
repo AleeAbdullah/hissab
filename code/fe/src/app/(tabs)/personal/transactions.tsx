@@ -17,7 +17,8 @@ import {
   ErrorMessage,
   Loading,
   Screen,
-  SectionLabel
+  SectionLabel,
+  SegmentedControl
 } from '@/components/ui';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -165,87 +166,92 @@ export default function TransactionsScreen() {
         }}
       />
       <Screen>
-        <IncludeSharedSwitch
-          value={includeShared}
-          onValueChange={setIncludeShared}
-        />
-        <View className="flex-row flex-wrap items-center gap-2">
-          {[
+        <SegmentedControl
+          compact
+          value={type ?? 'ALL'}
+          options={[
             { label: t('all'), value: 'ALL' },
             { label: t('expenses'), value: 'EXPENSE' },
             { label: t('income'), value: 'INCOME' }
-          ].map((choice) => {
-            const selected = (type ?? 'ALL') === choice.value;
-            return (
+          ]}
+          onChange={changeType}
+        />
+        {type !== 'INCOME' ? (
+          <IncludeSharedSwitch
+            value={includeShared}
+            onValueChange={setIncludeShared}
+          />
+        ) : null}
+        {sheetFilterCount > 0 ? (
+          <View className="flex-row flex-wrap items-center gap-2">
+            {categoryCode ? (
               <Chip
-                key={choice.value}
-                label={choice.label}
-                selected={selected}
-                onPress={() => changeType(choice.value)}
+                selected
+                label={
+                  (selectedCategory
+                    ? categoryName(selectedCategory.code)
+                    : undefined) ?? t('category')
+                }
+                trailingIcon={X}
+                accessibilityLabel={t('removeCategory', {
+                  category: selectedCategory
+                    ? categoryName(selectedCategory.code)
+                    : t('category')
+                })}
+                onPress={() => setCategoryCode(undefined)}
               />
-            );
-          })}
-          {categoryCode ? (
-            <Chip
-              selected
-              label={
-                (selectedCategory
-                  ? categoryName(selectedCategory.code)
-                  : undefined) ?? t('category')
-              }
-              trailingIcon={X}
-              accessibilityLabel={t('removeCategory', {
-                category: selectedCategory
-                  ? categoryName(selectedCategory.code)
-                  : t('category')
-              })}
-              onPress={() => setCategoryCode(undefined)}
-            />
-          ) : null}
-          {fromDate || toDate ? (
-            <Chip
-              selected
-              label={historyPeriodLabel(fromDate, toDate)}
-              trailingIcon={X}
-              accessibilityLabel={t('removeDateFilter')}
-              onPress={() => {
-                setFromDate(undefined);
-                setToDate(undefined);
-              }}
-            />
-          ) : null}
-          {minAmountMinor || maxAmountMinor ? (
-            <Chip
-              selected
-              label={t('range', {
-                from: isolate(
-                  formatMinorAmount(
-                    minAmountMinor ?? '0',
-                    profile.data.displayCurrency
-                  )
-                ),
-                to: maxAmountMinor
-                  ? isolate(
-                      formatMinorAmount(
-                        maxAmountMinor,
-                        profile.data.displayCurrency
-                      )
+            ) : null}
+            {fromDate || toDate ? (
+              <Chip
+                selected
+                label={historyPeriodLabel(fromDate, toDate)}
+                trailingIcon={X}
+                accessibilityLabel={t('removeDateFilter')}
+                onPress={() => {
+                  setFromDate(undefined);
+                  setToDate(undefined);
+                }}
+              />
+            ) : null}
+            {minAmountMinor || maxAmountMinor ? (
+              <Chip
+                selected
+                label={t('range', {
+                  from: isolate(
+                    formatMinorAmount(
+                      minAmountMinor ?? '0',
+                      profile.data.displayCurrency
                     )
-                  : t('any')
-              })}
-              trailingIcon={X}
-              accessibilityLabel={t('removeAmountFilter')}
-              onPress={() => {
-                setMinAmountMinor(undefined);
-                setMaxAmountMinor(undefined);
-              }}
-            />
-          ) : null}
-        </View>
+                  ),
+                  to: maxAmountMinor
+                    ? isolate(
+                        formatMinorAmount(
+                          maxAmountMinor,
+                          profile.data.displayCurrency
+                        )
+                      )
+                    : t('any')
+                })}
+                trailingIcon={X}
+                accessibilityLabel={t('removeAmountFilter')}
+                onPress={() => {
+                  setMinAmountMinor(undefined);
+                  setMaxAmountMinor(undefined);
+                }}
+              />
+            ) : null}
+          </View>
+        ) : null}
         <PersonalHistorySummary
           displayCurrency={profile.data.displayCurrency}
           report={report}
-          title={historyPeriodLabel(fromDate, toDate)}
+          title={
+            fromDate || toDate
+              ? t('utcPeriod', {
+                  range: isolate(historyPeriodLabel(fromDate, toDate))
+                })
+              : t('allTime')
+          }
           type={type}
           loading={
             history.isPending ||
@@ -280,7 +286,9 @@ export default function TransactionsScreen() {
                     : t('any')
                 })
               : undefined,
-            !includeShared ? t('sharedExcluded') : undefined
+            !includeShared && type !== 'INCOME'
+              ? t('sharedExcluded')
+              : undefined
           ]
             .filter(Boolean)
             .join(t('captionSeparator'))}
@@ -316,11 +324,29 @@ export default function TransactionsScreen() {
             </View>
           ))
         ) : (
-          <Text selectable>
-            {search || activeFilterCount
-              ? t('noHistoryMatchesYourSearchOrFilters')
-              : t('noHistoryYet')}
-          </Text>
+          <View className="gap-3">
+            <Text selectable>
+              {search || activeFilterCount || !includeShared
+                ? t('noHistoryMatchesYourSearchOrFilters')
+                : t('noHistoryYet')}
+            </Text>
+            {activeFilterCount || !includeShared ? (
+              <Button
+                variant="outline"
+                onPress={() => {
+                  setType(undefined);
+                  setCategoryCode(undefined);
+                  setFromDate(undefined);
+                  setToDate(undefined);
+                  setMinAmountMinor(undefined);
+                  setMaxAmountMinor(undefined);
+                  setIncludeShared(true);
+                }}
+              >
+                <Text>{t('historyFiltersReset')}</Text>
+              </Button>
+            ) : null}
+          </View>
         )}
         {history.hasNextPage ? (
           <Button

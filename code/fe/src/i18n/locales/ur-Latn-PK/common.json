@@ -3,7 +3,7 @@
   "done": "Ho gaya",
   "back": "Wapas",
   "amount": "Raqam",
-  "amountLabel": "Raqam {{currency}} mein",
+  "amountLabel": "{{label}}، {{currency}} mein",
   "zero": "0",
   "today": "Aaj",
   "yesterday": "Kal",

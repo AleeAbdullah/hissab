@@ -173,7 +173,10 @@ export function SegmentedControl<T extends string>({
               />
             ) : (
               <Text
-                className={selected ? 'text-primary' : 'text-muted-foreground'}
+                className={cn(
+                  'shrink text-center text-[15px] leading-[22px]',
+                  selected ? 'text-primary' : 'text-muted-foreground'
+                )}
               >
                 {option.label}
               </Text>

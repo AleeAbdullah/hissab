@@ -12,8 +12,8 @@ import type { DisplayCurrency } from '@/api/contracts';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { isolate } from '@/i18n';
+import { logicalTextAlign } from '@/i18n/locale';
 import { currencySymbol } from '@/lib/money';
-import { cn } from '@/lib/utils';
 export { currencySymbol } from '@/lib/money';
 
 // iOS number pads have no return key; inputs opt into this "Done" bar by its ID.
@@ -33,9 +33,10 @@ function DoneBar() {
   );
 }
 
-// Large centred amount entry shared by the personal and shared expense forms.
+// Shared amount entry for personal transactions, bills and payments.
 export function AmountField({
   displayCurrency,
+  label,
   value,
   onChangeText,
   autoFocus,
@@ -44,6 +45,7 @@ export function AmountField({
   inputRef
 }: {
   displayCurrency: DisplayCurrency;
+  label: string;
   value: string;
   onChangeText: (value: string) => void;
   autoFocus?: boolean;
@@ -51,42 +53,37 @@ export function AmountField({
   error?: string;
   inputRef?: RefObject<TextInput | null>;
 }) {
-  const { t } = useTranslation('common');
-  const textClass = 'text-[40px] font-semibold leading-[48px]';
+  const { t, i18n } = useTranslation('common');
   return (
-    <View className="items-center gap-1.5">
+    <View className="gap-1.5">
       {/* Mounted before the input so an auto-focused field finds its bar. */}
       <DoneBar />
-      <Text className="text-[13px] text-muted-foreground">{t('amount')}</Text>
-      <View className="min-h-14 flex-row items-center justify-center gap-2 self-stretch">
-        <Text
-          className={cn(
-            textClass,
-            value ? 'text-foreground' : 'text-muted-foreground'
-          )}
-        >
+      <Text className="text-[13px] text-muted-foreground">{label}</Text>
+      <View className="min-h-14 flex-row items-center gap-2">
+        <Text className="text-2xl font-medium text-muted-foreground">
           {currencySymbol(displayCurrency)}
         </Text>
         <TextInput
           ref={inputRef}
           inputAccessoryViewID={DONE_BAR_ID}
-          accessibilityLabel={t('amountLabel', { currency: isolate(displayCurrency) })}
+          accessibilityLabel={t('amountLabel', {
+            currency: isolate(displayCurrency),
+            label
+          })}
           autoFocus={autoFocus}
           editable={editable}
           keyboardType="decimal-pad"
           placeholder={t('zero')}
           value={value}
           onChangeText={onChangeText}
-          className={cn(
-            textClass,
-            'min-w-6 shrink py-0 text-foreground placeholder:text-muted-foreground'
-          )}
+          className="min-w-0 flex-1 py-0 text-[40px] font-semibold tabular-nums leading-[48px] text-foreground placeholder:text-muted-foreground"
+          style={{ textAlign: logicalTextAlign('start', i18n.language) }}
         />
       </View>
       {error ? (
         <Text
           selectable
-          className="text-center text-[13px] leading-[18px] text-destructive"
+          className="text-[13px] leading-[18px] text-destructive"
         >
           {error}
         </Text>

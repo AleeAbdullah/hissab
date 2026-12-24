@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
@@ -18,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { connectionsQuery, findCandidate } from '@/features/connections/api';
 import { DiscoveryFeedback } from '@/features/connections/components/discovery-feedback';
+import { ShareAppButton } from '@/features/connections/components/share-app-button';
 import {
   groupInvitationsQuery,
   groupMembersQuery,
@@ -29,6 +31,7 @@ import { isolate } from '@/i18n';
 
 export function GroupInviteForm({ groupId }: { groupId: string }) {
   const { t } = useTranslation(['groups', 'common']);
+  const [showEmail, setShowEmail] = useState(false);
   const [email, setEmail] = useState('');
   const { fontScale } = useWindowDimensions();
   const searching = useRef(false);
@@ -181,63 +184,47 @@ export function GroupInviteForm({ groupId }: { groupId: string }) {
       </View>
     );
   };
+  const friends = (connections.data ?? []).filter(
+    (person) =>
+      groupInviteStatus(
+        person.userId,
+        members.data ?? [],
+        invitations.data ?? []
+      ) !== 'Member'
+  );
+  const invited = invite.isSuccess
+    ? invitations.data?.find((item) => item.userId === invite.variables)
+    : undefined;
+  const showSearch = showEmail || !friends.length;
   return (
-    <Screen>
-      <Text
-        selectable
-        className="text-[15px] leading-[22px] text-muted-foreground"
-      >
-        {t('inviteInstructions', { name: isolate(group.data.name) })}
-      </Text>
-      <Field
-        label={t('emailAddress')}
-        placeholder={t('personExampleCom')}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="email"
-        maxLength={254}
-        value={email}
-        editable={!busy}
-        onChangeText={(value) => {
-          setEmail(value);
-          lookup.reset();
-          invite.reset();
-        }}
-        onSubmitEditing={search}
-        returnKeyType="search"
-      />
-      <Button
-        disabled={!canSearch}
-        accessibilityState={{ disabled: !canSearch, busy: lookup.isPending }}
-        onPress={search}
-      >
-        {lookup.isPending ? (
-          <ActivityIndicator className="text-primary-foreground" />
-        ) : (
-          <Text>{t('findPerson')}</Text>
-        )}
-      </Button>
-      {invite.error ? <ErrorMessage error={invite.error} /> : null}
-      {lookup.error ? <DiscoveryFeedback group error onRetry={search} /> : null}
-      {lookup.isSuccess &&
-      lookup.variables === normalizedEmail &&
-      !candidate ? (
-        <DiscoveryFeedback group />
-      ) : null}
-      {!lookup.isPending && candidate ? (
-        <Card>
-          <View className="px-4">{renderPerson(candidate, true)}</View>
-        </Card>
-      ) : null}
-      {invite.isSuccess ? (
+    <Screen
+      footer={
+        invite.isSuccess ? (
+          <Button onPress={() => router.back()}>
+            <Text>{t('common:done')}</Text>
+          </Button>
+        ) : undefined
+      }
+    >
+      <View className="gap-1">
+        <SectionLabel>{group.data.name}</SectionLabel>
         <Text
+          accessibilityRole="header"
           accessibilityLiveRegion="polite"
-          className="text-[15px] leading-[22px] text-positive"
+          className="text-2xl font-semibold"
         >
-          {t('invitationSentItWillAppearUnderPendingInvitationsOnMembers')}
+          {t(invite.isSuccess ? 'invitationSent' : 'whoToInvite')}
         </Text>
-      ) : null}
+        <Text
+          selectable
+          className="text-[15px] leading-[22px] text-muted-foreground"
+        >
+          {invited
+            ? t('canJoin', { name: isolate(invited.userDisplayName) })
+            : t(invite.isSuccess ? 'afterInvite' : 'inviteInstructions')}
+        </Text>
+      </View>
+      {invite.error ? <ErrorMessage error={invite.error} /> : null}
       {invitations.isLoading ? (
         <ActivityIndicator
           accessibilityLabel={t('loadingInvitations')}
@@ -252,7 +239,7 @@ export function GroupInviteForm({ groupId }: { groupId: string }) {
           </Button>
         </>
       ) : null}
-      <SectionLabel>{t('yourFriends')}</SectionLabel>
+      {friends.length ? <SectionLabel>{t('yourFriends')}</SectionLabel> : null}
       {connections.isLoading ? (
         <ActivityIndicator
           accessibilityLabel={t('loadingFriends')}
@@ -266,7 +253,11 @@ export function GroupInviteForm({ groupId }: { groupId: string }) {
           </Button>
         </>
       ) : connections.data?.length ? (
-        <View>{connections.data.map((person) => renderPerson(person))}</View>
+        friends.length ? (
+          <Card className="px-4">
+            {friends.map((person) => renderPerson(person))}
+          </Card>
+        ) : null
       ) : (
         <Text
           selectable
@@ -275,6 +266,69 @@ export function GroupInviteForm({ groupId }: { groupId: string }) {
           {t('noFriendsYetYouCanStillInviteSomeoneByEmail')}
         </Text>
       )}
+      {friends.length ? (
+        <Button
+          variant="link"
+          className="justify-start px-0"
+          accessibilityState={{ expanded: showEmail }}
+          onPress={() => setShowEmail(!showEmail)}
+        >
+          <Text>{t(showEmail ? 'hideEmail' : 'findByEmail')}</Text>
+        </Button>
+      ) : null}
+      {showSearch ? (
+        <>
+          <Field
+            label={t('emailAddress')}
+            placeholder={t('personExampleCom')}
+            hint={t('inviteByEmailHint')}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            maxLength={254}
+            value={email}
+            editable={!busy}
+            onChangeText={(value) => {
+              setShowEmail(true);
+              setEmail(value);
+              lookup.reset();
+              invite.reset();
+            }}
+            onSubmitEditing={search}
+            returnKeyType="search"
+          />
+          <Button
+            disabled={!canSearch}
+            accessibilityState={{
+              disabled: !canSearch,
+              busy: lookup.isPending
+            }}
+            onPress={search}
+          >
+            {lookup.isPending ? (
+              <ActivityIndicator className="text-primary-foreground" />
+            ) : (
+              <Text>{t('findPerson')}</Text>
+            )}
+          </Button>
+          {lookup.error ? (
+            <DiscoveryFeedback group error onRetry={search} />
+          ) : null}
+          {lookup.isSuccess &&
+          lookup.variables === normalizedEmail &&
+          !candidate ? (
+            <DiscoveryFeedback group={Boolean(friends.length)} />
+          ) : null}
+          {!lookup.isPending && candidate ? (
+            <Card>
+              <View className="px-4">{renderPerson(candidate, true)}</View>
+            </Card>
+          ) : (
+            <ShareAppButton />
+          )}
+        </>
+      ) : null}
     </Screen>
   );
 }

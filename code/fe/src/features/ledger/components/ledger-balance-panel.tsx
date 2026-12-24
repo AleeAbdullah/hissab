@@ -13,7 +13,7 @@ import { simplifyLedgerBalances } from '@/features/balances/simplify';
 import { useLedgerDraft, type LedgerDraft } from '@/features/ledger/draft';
 import { settleUpDraft } from '@/features/ledger/settle';
 import { isolate } from '@/i18n';
-import { formatMinorAmount } from '@/lib/money';
+import { formatMinorAmount, minorToInput } from '@/lib/money';
 
 export function LedgerBalancePanel({
   balances,
@@ -26,7 +26,7 @@ export function LedgerBalancePanel({
   canRecord: boolean;
   direct?: boolean;
 }) {
-  const { t } = useTranslation(['ledger', 'common']);
+  const { t } = useTranslation(['ledger', 'common', 'settlements', 'balances']);
   const { startDraft } = useLedgerDraft();
   const own = BigInt(
     balances.members.find((member) => member.userId === draft.currentUserId)
@@ -64,22 +64,28 @@ export function LedgerBalancePanel({
         ? t('youReOwed')
         : own < 0n
           ? t('youOwe2')
-          : t('allSettled');
-  const canSettle =
-    canRecord && own !== 0n && (direct || Boolean(viewerSuggestions?.length));
+          : t(openCount ? 'yourBalanceSettled' : 'allSettled');
+  const canSettle = canRecord && own !== 0n;
   const settle = () => {
+    const suggestion =
+      viewerSuggestions?.length === 1 ? viewerSuggestions[0] : undefined;
     startDraft({
       ...draft,
-      settlement: settleUpDraft(balances, draft, direct)
+      settlement: suggestion
+        ? {
+            amount: minorToInput(suggestion.amountMinor),
+            fromUserId: suggestion.fromUserId,
+            toUserId: suggestion.toUserId
+          }
+        : settleUpDraft(balances, draft, direct)
     });
-    router.push('/settlement');
-  };
-  const differentPayment = () => {
-    startDraft({
-      ...draft,
-      settlement: { amount: '', fromUserId: '', toUserId: '' }
+    router.push({
+      pathname: '/settlement',
+      params: {
+        groupId: direct ? undefined : draft.ledgerId,
+        friendId: direct ? others[0]?.userId : undefined
+      }
     });
-    router.push('/settlement');
   };
   return (
     <Card>
@@ -88,84 +94,95 @@ export function LedgerBalancePanel({
           {own === 0n ? (
             <Icon as={CircleCheck} size={20} className="text-positive" />
           ) : null}
-          <Text selectable className="flex-1 text-base font-semibold">
-            {direction}
-          </Text>
-        </View>
-        {own !== 0n ? (
-          <AmountText
-            className={`text-[32px] font-semibold leading-[38px] ${own > 0n ? 'text-positive' : 'text-destructive'}`}
-          >
-            {formatMinorAmount(
-              (own < 0n ? -own : own).toString(),
-              draft.displayCurrency
-            )}
-          </AmountText>
-        ) : null}
-        {direct && own === 0n ? (
-          <Text
-            selectable
-            className="text-[15px] leading-[22px] text-muted-foreground"
-          >
-            {t('betweenTheTwoOfYouOutsideGroups')}
-          </Text>
-        ) : null}
-        {!direct ? (
-          <Text
-            selectable
-            className="text-[15px] leading-[22px] text-muted-foreground"
-          >
-            {openCount
-              ? t('openMembers', { count: openCount })
-              : t('everyoneInThisGroupIsSettled')}
-          </Text>
-        ) : null}
-        {canSettle || !direct ? (
-          <View className="flex-row flex-wrap gap-2">
-            {canSettle ? (
-              <Button variant="outline" size="compact" onPress={settle}>
-                <Text>{t('settleUp')}</Text>
-              </Button>
-            ) : null}
-            {!direct ? (
-              <Link
-                href={{
-                  pathname: '/groups/[groupId]/balances',
-                  params: { groupId: draft.ledgerId }
-                }}
-                asChild
+          <View className="min-w-0 flex-1 gap-1">
+            <Text selectable className="text-base font-semibold">
+              {direction}
+            </Text>
+            {own !== 0n ? (
+              <AmountText
+                className={`text-[32px] font-semibold leading-[38px] ${own > 0n ? 'text-positive' : 'text-destructive'}`}
               >
-                <Button
-                  variant="link"
-                  size="compact"
-                  role="link"
-                  className="justify-start px-0"
-                >
-                  <Text>{t('balanceDetails')}</Text>
-                  <Icon as={ChevronRight} size={20} className="text-primary" />
-                </Button>
-              </Link>
+                {formatMinorAmount(
+                  (own < 0n ? -own : own).toString(),
+                  draft.displayCurrency
+                )}
+              </AmountText>
             ) : null}
           </View>
-        ) : null}
-        {!direct && suggestions === null ? (
-          <>
-            <ErrorMessage
-              error={new Error(t('groupBalancesDoNotAddUpToZero'))}
-            />
-            {canRecord ? (
-              <Button variant="ghost" role="link" onPress={differentPayment}>
-                <Text>{t('recordADifferentPayment')}</Text>
+          {!direct ? (
+            <Link
+              href={{
+                pathname: '/groups/[groupId]/balances',
+                params: { groupId: draft.ledgerId }
+              }}
+              asChild
+            >
+              <Button
+                variant="link"
+                size="compact"
+                role="link"
+                className="justify-start px-0"
+              >
+                <Text>{t('balanceDetails')}</Text>
+                <Icon as={ChevronRight} size={20} className="text-primary" />
               </Button>
-            ) : null}
-          </>
+            </Link>
+          ) : null}
+        </View>
+        {!direct && viewerSuggestions?.length ? (
+          <View className="gap-2 border-t border-border pt-3">
+            <Text className="text-[13px] font-medium text-muted-foreground">
+              {t('balances:suggestedPayments')}
+            </Text>
+            {viewerSuggestions.map((payment) => (
+              <Text
+                key={payment.fromUserId + payment.toUserId}
+                className="text-base font-medium leading-6"
+              >
+                {t(
+                  payment.fromUserId === draft.currentUserId
+                    ? 'settlements:youPay'
+                    : 'settlements:paysYou',
+                  {
+                    name: isolate(
+                      payment.fromUserId === draft.currentUserId
+                        ? payment.toDisplayName
+                        : payment.fromDisplayName
+                    ),
+                    amount: isolate(
+                      formatMinorAmount(
+                        payment.amountMinor,
+                        draft.displayCurrency
+                      )
+                    )
+                  }
+                )}
+              </Text>
+            ))}
+          </View>
+        ) : !direct && openCount ? (
+          <Text className="text-[15px] leading-[22px] text-muted-foreground">
+            {t('openMembers', { count: openCount })}
+          </Text>
         ) : null}
-        {direct && canRecord && own > 0n && candidates[0] ? (
-          <BalanceReminder
-            ledgerId={draft.ledgerId}
-            ledgerName={draft.ledgerName}
-            member={candidates[0]}
-          />
+        {suggestions === null ? (
+          <ErrorMessage error={new Error(t('groupBalancesDoNotAddUpToZero'))} />
+        ) : null}
+        {canSettle ? (
+          <View className="flex-row flex-wrap items-center justify-between gap-2">
+            <Button variant="outline" size="compact" onPress={settle}>
+              <Text>{t('recordPayment')}</Text>
+            </Button>
+            {own > 0n && candidates.length === 1 ? (
+              <BalanceReminder
+                ledgerId={draft.ledgerId}
+                ledgerName={
+                  direct ? t('balances:directBalance') : draft.ledgerName
+                }
+                member={candidates[0]}
+              />
+            ) : null}
+          </View>
         ) : null}
       </View>
     </Card>

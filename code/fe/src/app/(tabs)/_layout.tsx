@@ -62,6 +62,7 @@ export default function TabLayout() {
     >
       <NativeTabs.Trigger
         name="groups"
+        accessibilityLabel={t('tabs.groups')}
         unstable_nativeProps={androidLabelProps('groups')}
       >
         <NativeTabs.Trigger.Icon
@@ -85,6 +86,7 @@ export default function TabLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger
         name="activity"
+        accessibilityLabel={t('tabs.activity')}
         unstable_nativeProps={androidLabelProps('activity')}
       >
         <NativeTabs.Trigger.Icon
@@ -104,10 +106,13 @@ export default function TabLayout() {
             )
           }}
         />
-        <NativeTabs.Trigger.Label>{t('tabs.activity')}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>
+          {t('tabs.activity')}
+        </NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger
         name="home"
+        accessibilityLabel={t('tabs.home')}
         unstable_nativeProps={androidLabelProps('home')}
       >
         <NativeTabs.Trigger.Icon
@@ -131,6 +136,7 @@ export default function TabLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger
         name="personal"
+        accessibilityLabel={t('tabs.personal')}
         unstable_nativeProps={androidLabelProps('personal')}
       >
         <NativeTabs.Trigger.Icon
@@ -150,10 +156,13 @@ export default function TabLayout() {
             )
           }}
         />
-        <NativeTabs.Trigger.Label>{t('tabs.personal')}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>
+          {t('tabs.personal')}
+        </NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger
         name="account"
+        accessibilityLabel={t('tabs.account')}
         unstable_nativeProps={androidLabelProps('account')}
       >
         <NativeTabs.Trigger.Icon

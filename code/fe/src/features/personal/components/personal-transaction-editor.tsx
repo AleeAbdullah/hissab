@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, LockKeyhole } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -20,7 +20,7 @@ import type {
 import type { CreatePersonalTransactionDto } from '@/api/generated/types.gen';
 import { AmountField } from '@/components/amount-field';
 import { DateField } from '@/components/date-field';
-import { ErrorMessage, Field, SegmentedControl } from '@/components/ui';
+import { Card, ErrorMessage, Field, SegmentedControl } from '@/components/ui';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -177,7 +177,8 @@ export function PersonalTransactionEditor({
     onSave(built.body);
   };
   const detailsLabel =
-    type === 'INCOME' ? t('addSourceOrNote') : t('addMerchantOrNote');
+    type === 'INCOME' ? t('optionalSource') : t('optionalMerchant');
+  const incomplete = !amount.trim() || !categoryCode || !description.trim();
   const saveLabel = transaction
     ? t('saveChanges')
     : type === 'INCOME'
@@ -193,7 +194,7 @@ export function PersonalTransactionEditor({
       <ScrollView
         ref={scrollRef}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pb-6 pt-2"
+        contentContainerClassName="gap-2 px-5 pb-6 pt-2"
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -204,9 +205,24 @@ export function PersonalTransactionEditor({
             value={type}
             onChange={changeType}
           />
-          <Text className="text-[13px] leading-[18px] text-muted-foreground">
-            {t('onlyYouCanSeeThis')}
-          </Text>
+          <View className="flex-row items-center justify-center gap-1.5">
+            <Icon
+              as={LockKeyhole}
+              size={14}
+              className="text-muted-foreground"
+            />
+            <Text
+              accessibilityLabel={t('onlyYouCanSeeThis')}
+              className="shrink text-[13px] leading-[18px] text-muted-foreground"
+            >
+              {t('private')}
+            </Text>
+          </View>
+          {transaction ? (
+            <Text className="text-[15px] leading-[22px] text-muted-foreground">
+              {t('earlierInHistory')}
+            </Text>
+          ) : null}
         </View>
 
         <View
@@ -215,6 +231,7 @@ export function PersonalTransactionEditor({
           }}
         >
           <AmountField
+            label={t(type === 'INCOME' ? 'amountReceived' : 'amountSpent')}
             displayCurrency={displayCurrency}
             autoFocus={!transaction}
             value={amount}
@@ -232,7 +249,7 @@ export function PersonalTransactionEditor({
           }}
         >
           <Field
-            label={t('whatWasItFor')}
+            label={t(type === 'INCOME' ? 'receivedFor' : 'whatWasItFor')}
             placeholder={type === 'INCOME' ? t('egSalary') : t('egGroceries')}
             value={description}
             error={fieldErrors.description}
@@ -247,20 +264,30 @@ export function PersonalTransactionEditor({
           className="gap-2"
           onLayout={(event) => {
             fieldY.current.category = event.nativeEvent.layout.y;
+            fieldY.current.date = event.nativeEvent.layout.y;
           }}
         >
-          <Text className="text-[13px] text-muted-foreground">
-            {t('category')}
-          </Text>
-          <CategoryPicker
-            categories={availableCategories}
-            loading={categories.isLoading}
-            value={categoryCode}
-            onChange={(code) => {
-              setCategoryCode(code);
-              clearError('category');
-            }}
-          />
+          <Card>
+            <CategoryPicker
+              categories={availableCategories}
+              loading={categories.isLoading}
+              value={categoryCode}
+              onChange={(code) => {
+                setCategoryCode(code);
+                clearError('category');
+              }}
+            />
+            <View className="border-t border-border">
+              <DateField
+                value={occurredDate}
+                error={fieldErrors.date}
+                onChange={(value) => {
+                  setOccurredDate(value);
+                  clearError('date');
+                }}
+              />
+            </View>
+          </Card>
           {categories.error ? <ErrorMessage error={categories.error} /> : null}
           {fieldErrors.category ? (
             <Text
@@ -270,21 +297,6 @@ export function PersonalTransactionEditor({
               {fieldErrors.category}
             </Text>
           ) : null}
-        </View>
-
-        <View
-          onLayout={(event) => {
-            fieldY.current.date = event.nativeEvent.layout.y;
-          }}
-        >
-          <DateField
-            value={occurredDate}
-            error={fieldErrors.date}
-            onChange={(value) => {
-              setOccurredDate(value);
-              clearError('date');
-            }}
-          />
         </View>
 
         <View className="gap-4">
@@ -329,13 +341,24 @@ export function PersonalTransactionEditor({
       <View
         className="gap-3 border-t border-border bg-background px-5 pt-3"
         style={{
-          paddingBottom: keyboardHeight ? 12 : Math.max(insets.bottom, 12)
+          paddingBottom: keyboardHeight ? 12 : insets.bottom + 12
         }}
       >
         {error ? <ErrorMessage error={error} /> : null}
+        {incomplete && (amount || categoryCode || description) ? (
+          <Text className="text-center text-[13px] leading-[18px] text-muted-foreground">
+            {t(
+              !amount.trim()
+                ? 'enterAnAmountGreaterThanZero'
+                : !description.trim()
+                  ? 'enterADescription'
+                  : 'chooseACategory'
+            )}
+          </Text>
+        ) : null}
         <Button
-          disabled={saving}
-          accessibilityState={{ disabled: saving, busy: saving }}
+          disabled={saving || incomplete}
+          accessibilityState={{ disabled: saving || incomplete, busy: saving }}
           onPress={save}
         >
           {saving ? (

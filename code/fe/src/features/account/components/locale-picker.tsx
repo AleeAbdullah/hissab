@@ -1,29 +1,25 @@
+import { Check } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { queryClient } from '@/api/query-client';
 import { getLoginVersion, getTokens } from '@/api/session-store';
+import { Card } from '@/components/ui';
+import { Button } from '@/components/ui/button';
 import { useDialog } from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { profileQuery, updateProfile } from '@/features/account/api';
-import { setLocale } from '@/i18n';
-import {
-  isLocale,
-  isRTL,
-  languageNames,
-  locales,
-  type Locale
-} from '@/i18n/locale';
+import { isolate, setLocale } from '@/i18n';
+import { isRTL, languageNames, locales, type Locale } from '@/i18n/locale';
 
-export function LocalePicker({ savedLocale }: { savedLocale?: Locale }) {
+export function LocalePicker({
+  savedLocale,
+  onSaved
+}: {
+  savedLocale?: Locale;
+  onSaved: (at: string) => void;
+}) {
   const { t, i18n } = useTranslation(['account', 'common']);
   const dialog = useDialog();
   const [busy, setBusy] = useState(false);
@@ -51,6 +47,11 @@ export function LocalePicker({ savedLocale }: { savedLocale?: Locale }) {
       });
       await setLocale(profile.locale);
       await invalidation;
+      if (
+        getLoginVersion() === loginVersion &&
+        getTokens()?.user.id === profile.id
+      )
+        onSaved(profile.updatedAt);
     } catch {
       if (getLoginVersion() !== loginVersion) return;
       dialog(t('language'), t('changeFailed'), [{ text: t('common:done') }], {
@@ -60,61 +61,51 @@ export function LocalePicker({ savedLocale }: { savedLocale?: Locale }) {
       setBusy(false);
     }
   };
+
   return (
-    <Select
-      value={{ value, label: languageNames[value] }}
-      onValueChange={(option) => {
-        if (
-          busy ||
-          !option ||
-          !isLocale(option.value) ||
-          (option.value === value && option.value === currentLocale)
-        )
-          return;
-        const locale = option.value;
-        if (isRTL(locale) !== isRTL(currentLocale)) {
-          dialog(t('restartTitle'), t('restartBody'), [
-            { text: t('common:cancel'), style: 'cancel' },
-            {
-              text: t('restart'),
-              onPress: () => {
-                void apply(locale);
-              }
-            }
-          ]);
-        } else {
-          void apply(locale);
-        }
-      }}
-    >
-      {/* Styled as a settings Row so it matches the rows around it in the card. */}
-      <SelectTrigger
-        disabled={busy}
-        accessibilityLabel={t('language')}
-        className="min-h-[52px] w-full gap-3 rounded-none border-0 border-b border-border bg-transparent px-4 py-3"
-      >
-        <Text className="flex-1 text-[17px] font-semibold leading-[23px]">
-          {t('language')}
-        </Text>
-        <SelectValue
-          placeholder={t('chooseLanguage')}
-          className="text-[15px] font-semibold leading-5 text-muted-foreground"
-        />
-      </SelectTrigger>
-      {/* Open under the value, which sits at the row's end (physical left in RTL). */}
-      <SelectContent align={isRTL(currentLocale) ? 'start' : 'end'}>
-        <SelectGroup>
-          {locales.map((locale) => (
-            <SelectItem
-              key={locale}
-              label={languageNames[locale]}
-              value={locale}
-            >
-              {languageNames[locale]}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
+    <Card>
+      {locales.map((locale) => {
+        const selected = locale === value;
+        return (
+          <Button
+            key={locale}
+            variant="ghost"
+            role="radio"
+            className="min-h-[52px] justify-start rounded-none border-b border-border py-3"
+            disabled={busy}
+            accessibilityLabel={languageNames[locale]}
+            accessibilityState={{ checked: selected, disabled: busy }}
+            onPress={() => {
+              if (busy || (selected && locale === currentLocale)) return;
+              if (isRTL(locale) !== isRTL(currentLocale)) {
+                dialog(
+                  t('restartTitle'),
+                  t('restartLanguages', {
+                    from: isolate(languageNames[currentLocale]),
+                    to: isolate(languageNames[locale])
+                  }),
+                  [
+                    { text: t('common:cancel'), style: 'cancel' },
+                    {
+                      text: t('restart'),
+                      onPress: () => {
+                        void apply(locale);
+                      }
+                    }
+                  ]
+                );
+              } else void apply(locale);
+            }}
+          >
+            <Text className="flex-1 text-[17px] font-normal leading-[23px]">
+              {isolate(languageNames[locale])}
+            </Text>
+            {selected ? (
+              <Icon as={Check} size={22} className="text-primary" />
+            ) : null}
+          </Button>
+        );
+      })}
+    </Card>
   );
 }

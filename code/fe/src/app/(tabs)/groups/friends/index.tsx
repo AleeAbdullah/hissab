@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import { Stack } from 'expo-router/stack';
-import { Plus, UserPlus } from 'lucide-react-native';
+import { ChevronRight, Plus, UserPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { useColorScheme, View } from 'react-native';
 
 import {
   Avatar,
@@ -32,6 +33,7 @@ import { isolate } from '@/i18n';
 
 export default function FriendsScreen() {
   const { t } = useTranslation(['connections', 'common']);
+  const dark = useColorScheme() === 'dark';
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
   const connections = useQuery(connectionsQuery);
@@ -62,25 +64,27 @@ export default function FriendsScreen() {
     <>
       <Stack.Screen
         options={{
-          headerSearchBarOptions: {
-            placeholder: t('search'),
-            placement: 'stacked',
-            hideWhenScrolling: false,
-            autoCapitalize: 'none',
-            onChangeText: (event) => setSearch(event.nativeEvent.text)
-          },
-          headerRight: () => (
-            <Link href="/connection-new" asChild>
-              <Button
-                className="w-12 px-0"
-                variant="ghost"
-                role="link"
-                accessibilityLabel={t('addFriend')}
-              >
-                <Icon as={Plus} size={24} className="text-primary" />
-              </Button>
-            </Link>
-          )
+          headerSearchBarOptions:
+            connections.data?.length || search
+              ? {
+                  placeholder: t('search'),
+                  placement: 'stacked',
+                  hideWhenScrolling: false,
+                  autoCapitalize: 'none',
+                  onChangeText: (event) => setSearch(event.nativeEvent.text)
+                }
+              : undefined,
+          headerRight:
+            connections.data?.length || connections.error || pending.length
+              ? () => (
+                  <Link href="/connection-new" asChild>
+                    <Button size="compact" variant="ghost" role="link">
+                      <Icon as={Plus} size={18} className="text-primary" />
+                      <Text className="text-primary">{t('addFriend')}</Text>
+                    </Button>
+                  </Link>
+                )
+              : undefined
         }}
       />
       {connections.isLoading || profile.isLoading ? (
@@ -153,7 +157,14 @@ export default function FriendsScreen() {
                       }}
                       leading={<Avatar name={friend.displayName} />}
                       trailing={
-                        <NetBalance netMinor={netMinor} currency={currency} />
+                        <View className="flex-row items-center gap-2">
+                          <NetBalance netMinor={netMinor} currency={currency} />
+                          <Icon
+                            as={ChevronRight}
+                            size={18}
+                            className="text-muted-foreground"
+                          />
+                        </View>
                       }
                     />
                   );
@@ -167,7 +178,27 @@ export default function FriendsScreen() {
               </Text>
             </View>
           ) : connections.isSuccess ? (
-            <View className="items-stretch gap-3 py-6">
+            <View className="items-center gap-3 py-6">
+              {!query ? (
+                <>
+                  <Image
+                    source={
+                      dark
+                        ? require('@/assets/images/welcome/mail-dark.png')
+                        : require('@/assets/images/welcome/mail.png')
+                    }
+                    accessible={false}
+                    contentFit="contain"
+                    style={{ width: 164, height: 116 }}
+                  />
+                  <Text
+                    accessibilityRole="header"
+                    className="text-center text-xl font-semibold leading-[26px]"
+                  >
+                    {t('addFirstFriend')}
+                  </Text>
+                </>
+              ) : null}
               <Text
                 selectable
                 className="text-center text-[17px] leading-[23px] text-muted-foreground"
@@ -178,7 +209,12 @@ export default function FriendsScreen() {
               </Text>
               {!query ? (
                 <Link href="/connection-new" asChild>
-                  <Button role="link">
+                  <Button role="link" className="mt-2 w-full">
+                    <Icon
+                      as={UserPlus}
+                      size={20}
+                      className="text-primary-foreground"
+                    />
                     <Text>{t('addFriend')}</Text>
                   </Button>
                 </Link>

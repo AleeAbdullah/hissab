@@ -3,7 +3,7 @@
   "done": "完成",
   "back": "返回",
   "amount": "金额",
-  "amountLabel": "金额（{{currency}}）",
+  "amountLabel": "{{label}}（{{currency}}）",
   "zero": "0",
   "today": "今天",
   "yesterday": "昨天",

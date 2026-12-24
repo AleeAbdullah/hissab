@@ -1,11 +1,9 @@
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl } from 'react-native';
 
-import type { InAppNotification } from '@/api/contracts';
 import { queryClient } from '@/api/query-client';
 import { Screen } from '@/components/ui';
 import { Button } from '@/components/ui/button';
@@ -18,7 +16,8 @@ import {
   unreadCountQuery
 } from '@/features/account/api';
 import { NotificationInbox } from '@/features/account/components/notification-inbox';
-import { reminderLedgerHref } from '@/features/reminders/navigation';
+import { pendingRequestsQuery } from '@/features/connections/api';
+import { incomingGroupInvitationsQuery } from '@/features/groups/api';
 import { usePullToRefresh } from '@/lib/pull-to-refresh';
 import { THEME_VARIABLES, useThemeVariable } from '@/lib/theme';
 
@@ -30,7 +29,15 @@ export default function InboxScreen() {
   const pending = useRef(false);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: notificationInboxQueryKey });
-  const pull = usePullToRefresh(refresh);
+  const pull = usePullToRefresh(() =>
+    Promise.all([
+      refresh(),
+      queryClient.invalidateQueries({
+        queryKey: incomingGroupInvitationsQuery.queryKey
+      }),
+      queryClient.invalidateQueries({ queryKey: pendingRequestsQuery.queryKey })
+    ])
+  );
   const mutation = useMutation({
     mutationFn: (id: string | null) =>
       id ? markNotificationRead(id) : markAllNotificationsRead(),
@@ -43,12 +50,6 @@ export default function InboxScreen() {
     if (pending.current) return;
     pending.current = true;
     mutation.mutate(id);
-  };
-  const open = (item: InAppNotification) => {
-    if (pending.current) return;
-    if (!item.readAt) mark(item.id);
-    const href = reminderLedgerHref({ ...item.details, ...item });
-    if (href) router.push(href);
   };
   const unread =
     count.error || count.isFetching ? 0 : (count.data?.unreadCount ?? 0);
@@ -84,7 +85,7 @@ export default function InboxScreen() {
         hasNextPage={inbox.hasNextPage}
         isLoadingMore={inbox.isFetchingNextPage}
         busy={mutation.isPending}
-        onOpen={open}
+        onMarkRead={mark}
         onLoadMore={() => inbox.fetchNextPage()}
         onRetry={() => {
           mutation.reset();
