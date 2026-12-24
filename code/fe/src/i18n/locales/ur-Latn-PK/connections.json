@@ -78,5 +78,7 @@
   "afterAcceptance": "Qabool karne par aap bill baant sakte hain. Zaati hisaab sirf aap dekh sakte hain.",
   "changeEmail": "Email badlein",
   "sentNext": "{{name}} Tally Stick mein qabool kar sakte hain. Update ke liye Inbox dekhein.",
-  "directExpenses": "Group ke baghair aapas ke kharche"
+  "directExpenses": "Group ke baghair aapas ke kharche",
+  "shareApp": "Tally Stick share karein",
+  "shareMessage": "Bill baantne aur yeh dekhne ke liye ke kis ne kis ko kitna dena hai, Tally Stick kaam aata hai. Account banayein, phir mujhe woh email batayein jis se account banaya, taake aap ko add kiya ja sake.\n{{url}}"
 }

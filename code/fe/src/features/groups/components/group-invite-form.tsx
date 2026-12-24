@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { connectionsQuery, findCandidate } from '@/features/connections/api';
 import { DiscoveryFeedback } from '@/features/connections/components/discovery-feedback';
+import { ShareAppButton } from '@/features/connections/components/share-app-button';
 import {
   groupInvitationsQuery,
   groupMembersQuery,
@@ -323,7 +324,9 @@ export function GroupInviteForm({ groupId }: { groupId: string }) {
             <Card>
               <View className="px-4">{renderPerson(candidate, true)}</View>
             </Card>
-          ) : null}
+          ) : (
+            <ShareAppButton />
+          )}
         </>
       ) : null}
     </Screen>

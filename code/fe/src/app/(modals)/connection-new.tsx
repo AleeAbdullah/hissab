@@ -18,6 +18,7 @@ import {
 } from '@/features/connections/api';
 import { ConnectionCandidateCard } from '@/features/connections/components/connection-candidate-card';
 import { DiscoveryFeedback } from '@/features/connections/components/discovery-feedback';
+import { ShareAppButton } from '@/features/connections/components/share-app-button';
 import { homeQuery } from '@/features/home/api';
 import { isolate } from '@/i18n';
 
@@ -142,6 +143,7 @@ export default function NewConnectionScreen() {
               <DiscoveryFeedback />
             ) : null}
             {lookup.error ? <DiscoveryFeedback error onRetry={search} /> : null}
+            <ShareAppButton />
           </>
         ) : (
           <>

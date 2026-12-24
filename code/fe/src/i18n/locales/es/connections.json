@@ -78,5 +78,7 @@
   "afterAcceptance": "Cuando acepte, podrán dividir cuentas. Tus registros personales seguirán siendo privados.",
   "changeEmail": "Cambiar correo",
   "sentNext": "{{name}} puede aceptar en Tally Stick. Revisa tu bandeja de entrada para ver novedades.",
-  "directExpenses": "Gastos entre los dos fuera de grupos"
+  "directExpenses": "Gastos entre los dos fuera de grupos",
+  "shareApp": "Compartir Tally Stick",
+  "shareMessage": "Uso Tally Stick para dividir gastos y ver quién le debe a quién. Regístrate y dime qué correo usaste para que pueda añadirte.\n{{url}}"
 }

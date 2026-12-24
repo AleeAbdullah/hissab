@@ -78,5 +78,7 @@
   "afterAcceptance": "对方接受后即可分摊账单。你的个人记录始终只有自己能看到。",
   "changeEmail": "更换邮箱",
   "sentNext": "{{name}} 可以在 Tally Stick 中接受请求。请查看收件箱里的最新消息。",
-  "directExpenses": "群组之外的双人开支"
+  "directExpenses": "群组之外的双人开支",
+  "shareApp": "分享 Tally Stick",
+  "shareMessage": "我用 Tally Stick 分摊账单，谁欠谁多少一目了然。注册后把你用的邮箱告诉我，我来添加你。\n{{url}}"
 }

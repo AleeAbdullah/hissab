@@ -10,7 +10,7 @@ if (process.env.EAS_BUILD_PROFILE === 'production') {
 const config: ExpoConfig = {
   name: 'Tally Stick',
   slug: 'hissab',
-  version: '1.0.0',
+  version: '1.1.0',
   orientation: 'portrait',
   icon: './assets/images/icons/app-icon-light.png',
   scheme: 'hissab',

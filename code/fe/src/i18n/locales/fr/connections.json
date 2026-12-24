@@ -78,5 +78,7 @@
   "afterAcceptance": "Une fois la demande acceptée, vous pourrez partager vos frais. Vos opérations personnelles restent privées.",
   "changeEmail": "Changer d’adresse e-mail",
   "sentNext": "{{name}} peut accepter dans Tally Stick. Consultez votre boîte de réception pour suivre la demande.",
-  "directExpenses": "Dépenses à deux hors des groupes"
+  "directExpenses": "Dépenses à deux hors des groupes",
+  "shareApp": "Partager Tally Stick",
+  "shareMessage": "J’utilise Tally Stick pour partager les dépenses et voir qui doit combien à qui. Inscris-toi, puis donne-moi l’adresse e-mail utilisée pour que je puisse t’ajouter.\n{{url}}"
 }

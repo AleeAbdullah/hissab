@@ -78,5 +78,7 @@
   "afterAcceptance": "You can split bills after they accept. Your personal entries stay private.",
   "changeEmail": "Change email",
   "sentNext": "{{name}} can accept in Tally Stick. Check your Inbox for updates.",
-  "directExpenses": "Direct expenses outside groups"
+  "directExpenses": "Direct expenses outside groups",
+  "shareApp": "Share Tally Stick",
+  "shareMessage": "I use Tally Stick to split bills and see who owes whom. Sign up, then tell me the email you used so I can add you.\n{{url}}"
 }
